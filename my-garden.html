@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Garden — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <div class="section-kicker">Personal Tracker</div>
+      <h1>My Garden</h1>
+      <p>Record planting dates, track growth stages, log health updates with photographs, and stay steady on watering and feeding reminders.</p>
+    </div>
+  </section>
+
+  <main class="section" style="padding-top:36px;">
+    <div class="container" id="garden-root"></div>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request, uploadImage } = window.GrowMateAPI;
+      const { esc, safeUrl, mountHeader, mountFooter, toast, formatDate } = window.GrowMateUI;
+      const user = await mountHeader('garden');
+      mountFooter();
+
+      const root = document.getElementById('garden-root');
+      if (!user) {
+        root.innerHTML = '<div class="empty-state"><h3>Sign in to manage My Garden</h3><p>Keep your plants, growth logs, and watering reminders synced to your account.</p><a href="/login.html" class="btn btn-primary">Sign In</a></div>';
+        return;
+      }
+
+      const plantsCatalog = await request('/api/plants');
+
+      async function load() {
+        const data = await request('/api/garden');
+        const entries = data.plants || [];
+        const reminders = data.reminders || [];
+
+        root.innerHTML = `
+          <div class="card-grid-2" style="grid-template-columns:1.35fr 1fr;align-items:start;gap:28px;">
+            <div>
+              <h2 style="font-size:1.9rem;margin-bottom:16px;">Tracked Plants (<span class="tabular">${entries.length}</span>)</h2>
+              <div style="display:flex;flex-direction:column;gap:16px;">
+                ${entries.length ? entries.map(e => `
+                  <article class="card"><div class="card-body">
+                    <div class="meta-line">
+                      <span>${esc(e.locationLabel)}</span><span class="meta-sep">·</span>
+                      <span>Planted ${esc(formatDate(e.plantingDate))}</span><span class="meta-sep">·</span>
+                      <span>${esc(e.healthStatus.replace('_', ' '))}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                      <h3 class="card-title">${esc(e.nickname || e.plantName)}</h3>
+                      <span style="font-size:0.84rem;color:var(--botanical);font-weight:600;">${esc(e.currentStage)}</span>
+                    </div>
+                    ${e.notes ? `<p class="card-text">${esc(e.notes)}</p>` : ''}
+                    ${(e.updates || []).length ? `
+                      <div style="margin-top:8px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+                        ${e.updates.slice(0, 3).map(u => `
+                          <div style="font-size:0.84rem;color:var(--muted);">
+                            <span class="mono">${esc(u.recordedDate)}</span> · ${esc(u.stageLabel)}: ${esc(u.note)}
+                            ${u.imageUrl ? `<a href="${safeUrl(u.imageUrl)}" target="_blank" style="color:var(--forest);text-decoration:underline;margin-left:6px;">Photo</a>` : ''}
+                          </div>
+                        `).join('')}
+                      </div>` : ''}
+                    <form class="upd-form" data-id="${esc(e.id)}" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;">
+                      <input class="input" name="stage" placeholder="Stage (e.g. Flowering)" style="width:150px;padding:7px 10px;" required />
+                      <input class="input" name="note" placeholder="Growth note…" style="flex:1;min-width:140px;padding:7px 10px;" required />
+                      <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" style="font-size:0.78rem;" />
+                      <button type="submit" class="btn btn-secondary btn-sm">Log Update</button>
+                      <button type="button" class="btn btn-danger btn-sm rm-garden" data-id="${esc(e.id)}">Remove</button>
+                    </form>
+                  </div></article>
+                `).join('') : '<div class="empty-state"><h3>Your garden log is empty</h3><p>Add your first plant using the form on the right or directly from Plant Explorer.</p></div>'}
+              </div>
+
+              <h2 style="font-size:1.9rem;margin:38px 0 16px;">Care Reminders (<span class="tabular">${reminders.filter(r => !r.completed).length}</span> upcoming)</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Task</th><th>Type</th><th>Due Date</th><th>Status</th><th></th></tr></thead>
+                  <tbody>
+                    ${reminders.length ? reminders.map(r => `
+                      <tr>
+                        <td>${esc(r.title)}</td>
+                        <td>${esc(r.reminderType)}</td>
+                        <td class="mono">${esc(r.nextDueDate)}</td>
+                        <td>${r.completed ? 'Completed' : 'Upcoming'}</td>
+                        <td>${r.completed ? '' : `<button type="button" class="btn btn-secondary btn-sm done-rem" data-id="${esc(r.id)}">Mark Done</button>`}</td>
+                      </tr>
+                    `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No reminders scheduled yet.</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:22px;">
+              <div class="card" style="padding:24px;">
+                <h3 style="font-size:1.6rem;margin-bottom:14px;">Add Plant to Garden</h3>
+                <form id="add-garden-form">
+                  <div class="field"><label for="g-plant">Plant</label>
+                    <select class="select" id="g-plant" required>
+                      ${plantsCatalog.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}
+                      <option value="other">Other (Enter custom plant name)</option>
+                    </select>
+                  </div>
+                  <div class="field" id="g-custom-wrap" style="display:none;">
+                    <label for="g-custom">Custom Plant Name</label>
+                    <input class="input" id="g-custom" placeholder="e.g. Curry Leaf, Hibiscus, Money Plant…" />
+                  </div>
+                  <div class="field"><label for="g-nick">Nickname</label><input class="input" id="g-nick" placeholder="East Window Monstera" /></div>
+                  <div class="form-grid">
+                    <div class="field"><label for="g-loc">Location</label><input class="input" id="g-loc" value="Balcony" required /></div>
+                    <div class="field"><label for="g-date">Planting Date</label><input class="input" type="date" id="g-date" required /></div>
+                  </div>
+                  <div class="field"><label for="g-notes">Notes</label><textarea class="textarea" id="g-notes" style="min-height:74px;" placeholder="Pot size, soil blend…"></textarea></div>
+                  <button type="submit" class="btn btn-primary" style="width:100%;">Add Plant</button>
+                </form>
+              </div>
+
+              <div class="card" style="padding:24px;">
+                <h3 style="font-size:1.6rem;margin-bottom:14px;">Schedule Care Reminder</h3>
+                <form id="add-rem-form">
+                  <div class="field"><label for="rm-title">Task Title</label><input class="input" id="rm-title" required placeholder="Water balcony tomatoes" /></div>
+                  <div class="form-grid">
+                    <div class="field"><label for="rm-type">Type</label>
+                      <select class="select" id="rm-type">
+                        <option value="WATERING">Watering</option>
+                        <option value="FERTILIZER">Fertilizer</option>
+                        <option value="PRUNING">Pruning</option>
+                        <option value="CUSTOM">Custom</option>
+                      </select>
+                    </div>
+                    <div class="field"><label for="rm-date">Next Due</label><input class="input" type="date" id="rm-date" required /></div>
+                  </div>
+                  <div class="field"><label for="rm-freq">Repeat Every (days)</label><input class="input" type="number" min="1" id="rm-freq" value="3" /></div>
+                  <button type="submit" class="btn btn-secondary" style="width:100%;">Save Reminder</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const today = new Date().toISOString().slice(0, 10);
+        document.getElementById('g-date').value = today;
+        document.getElementById('rm-date').value = today;
+
+        const plantSel = document.getElementById('g-plant');
+        const customWrap = document.getElementById('g-custom-wrap');
+        const customInput = document.getElementById('g-custom');
+        plantSel.addEventListener('change', () => {
+          const isOther = plantSel.value === 'other';
+          customWrap.style.display = isOther ? 'block' : 'none';
+          customInput.required = isOther;
+          if (isOther) customInput.focus();
+        });
+
+        document.getElementById('add-garden-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const isOther = plantSel.value === 'other';
+            await request('/api/garden', {
+              method: 'POST',
+              body: {
+                plantId: isOther ? 'other' : Number(plantSel.value),
+                customPlantName: isOther ? customInput.value.trim() : '',
+                nickname: document.getElementById('g-nick').value.trim(),
+                locationLabel: document.getElementById('g-loc').value.trim(),
+                plantingDate: document.getElementById('g-date').value,
+                notes: document.getElementById('g-notes').value.trim()
+              }
+            });
+            toast('Plant added to My Garden.');
+            load();
+          } catch (err) { toast(err.message); }
+        });
+
+        document.getElementById('add-rem-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await request('/api/garden/reminders', {
+            method: 'POST',
+            body: {
+              title: document.getElementById('rm-title').value.trim(),
+              reminderType: document.getElementById('rm-type').value,
+              nextDueDate: document.getElementById('rm-date').value,
+              frequencyDays: Number(document.getElementById('rm-freq').value)
+            }
+          });
+          toast('Care reminder saved.');
+          load();
+        });
+
+        root.querySelectorAll('.done-rem').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await request(`/api/garden/reminders/${encodeURIComponent(btn.dataset.id)}/complete`, { method: 'PATCH' });
+            toast('Reminder marked complete.');
+            load();
+          });
+        });
+
+        root.querySelectorAll('.rm-garden').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await request(`/api/garden/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
+            toast('Plant removed from My Garden.');
+            load();
+          });
+        });
+
+        root.querySelectorAll('.upd-form').forEach(form => {
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            let imageUrl = null;
+            const file = form.photo.files[0];
+            if (file) imageUrl = (await uploadImage(file)).url;
+            await request(`/api/garden/${encodeURIComponent(form.dataset.id)}/updates`, {
+              method: 'POST',
+              body: { stageLabel: form.stage.value.trim(), note: form.note.value.trim(), imageUrl }
+            });
+            toast('Growth update logged.');
+            load();
+          });
+        });
+      }
+
+      await load();
+    })();
+  </script>
+</body>
+</html>
