@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrowMate — Grow Something Beautiful</title>
+  <meta name="description" content="Discover plants, learn step-by-step growing guides, find nearby nurseries, browse classic gardening books, and manage your personal garden." />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <section class="hero-section">
+      <img src="/assets/images/hero-conservatory.jpg" alt="Sunlit botanical glasshouse filled with olive trees, climbing jasmine, ferns, and herbs" class="hero-bg" />
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="hero-kicker">Botanical Journal &amp; Community Garden Platform</div>
+        <h1 class="hero-title">Grow Something Beautiful.</h1>
+        <p class="hero-subtitle">Your journey to a greener life starts here. Explore thoughtful growing guides, track seasonal care, discover neighborhood nurseries, and share every harvest.</p>
+        <div class="hero-actions">
+          <a href="/plants.html" class="btn btn-accent">Explore Plants</a>
+          <a href="/my-garden.html" class="btn btn-secondary">Start Your Garden</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="metrics-strip">
+      <div class="metrics-grid" id="home-metrics">
+        <div class="metric-item"><div class="metric-value tabular" id="m-plants">24</div><div class="metric-label">Plant profiles &amp; guides</div></div>
+        <div class="metric-item"><div class="metric-value tabular" id="m-categories">8</div><div class="metric-label">Curated growing categories</div></div>
+        <div class="metric-item"><div class="metric-value tabular" id="m-books">12</div><div class="metric-label">Recommended garden books</div></div>
+        <div class="metric-item"><div class="metric-value tabular" id="m-nurseries">4</div><div class="metric-label">Demo nursery listings</div></div>
+      </div>
+    </div>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">Featured Species</div>
+            <h2>Plants to begin with this season</h2>
+            <p class="section-desc">Each profile pairs ideal light, soil, and watering notes with a structured ten-step growing guide.</p>
+          </div>
+          <a href="/plants.html" class="btn btn-secondary btn-sm">View All Plants</a>
+        </div>
+        <div class="card-grid" id="featured-plants"></div>
+      </div>
+    </section>
+
+    <section class="section section-ivory">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">How GrowMate Works</div>
+            <h2>From first seed to steady harvest</h2>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">01</div>
+            <h3>Discover your plant</h3>
+            <p>Filter by sunlight, difficulty, category, and local season to pick varieties suited to your space.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">02</div>
+            <h3>Follow the ten steps</h3>
+            <p>Read soil mixes, seed preparation, feeding cycles, and pest prevention written in plain language.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">03</div>
+            <h3>Track daily care</h3>
+            <p>Log planting dates, stage updates, growth photos, and scheduled watering reminders in My Garden.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">04</div>
+            <h3>Connect locally</h3>
+            <p>Check nursery stock by district or pincode and exchange growing notes with community gardeners.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">Categories</div>
+            <h2>Explore by growing style</h2>
+          </div>
+        </div>
+        <div class="category-grid" id="home-categories"></div>
+      </div>
+    </section>
+
+    <section class="section section-ivory">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">Community Journal</div>
+            <h2>Recent notes from home gardens</h2>
+          </div>
+          <a href="/community.html" class="btn btn-secondary btn-sm">Open Community</a>
+        </div>
+        <div class="card-grid" id="home-community"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">Reading Room</div>
+            <h2>Recommended gardening books</h2>
+          </div>
+          <a href="/books.html" class="btn btn-secondary btn-sm">Browse Library</a>
+        </div>
+        <div class="card-grid-4" id="home-books"></div>
+      </div>
+    </section>
+
+    <section class="section section-ivory">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">Nursery Directory</div>
+            <h2>Find plants near your neighborhood</h2>
+            <p class="section-desc">Search by district, town, or pincode to check hours, contact phone numbers, and current stock. Demonstration listings are clearly labeled.</p>
+          </div>
+          <a href="/nurseries.html" class="btn btn-primary btn-sm">Explore Nurseries</a>
+        </div>
+        <div class="card-grid-2" id="home-nurseries"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">Grower Voices</div>
+            <h2>Quiet progress across balconies and beds</h2>
+          </div>
+        </div>
+        <div class="quote-grid">
+          <blockquote class="quote-card">
+            <p class="quote-text">“The ten-step Roma tomato guide turned a crowded apartment balcony into three months of steady kitchen harvests.”</p>
+            <div class="meta-line"><span>Priya Nair</span><span class="meta-sep">·</span><span>Home Gardener, Kochi (Sample Review)</span></div>
+          </blockquote>
+          <blockquote class="quote-card">
+            <p class="quote-text">“Tracking watering schedules inside My Garden finally kept my indoor Fiddle Leaf Fig calm through seasonal changes.”</p>
+            <div class="meta-line"><span>Arjun Mehta</span><span class="meta-sep">·</span><span>Apartment Grower, Pune (Sample Review)</span></div>
+          </blockquote>
+          <blockquote class="quote-card">
+            <p class="quote-text">“Having honest book pairings next to every plant profile feels like walking through a thoughtful botanical library.”</p>
+            <div class="meta-line"><span>Kavitha Rao</span><span class="meta-sep">·</span><span>Terrace Gardener, Bengaluru (Sample Review)</span></div>
+          </blockquote>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, plantMedia, categoryIcon, mountHeader, mountFooter, formatDate } = window.GrowMateUI;
+      const user = await mountHeader('home');
+      mountFooter();
+
+      if (!user) {
+        // Detailed botanical intro landing page before login
+        const heroActions = document.querySelector('.hero-actions');
+        if (heroActions) {
+          heroActions.innerHTML = `
+            <a href="/login.html" class="btn btn-accent">Sign In to Explore</a>
+            <a href="/register.html" class="btn btn-secondary">Create Free Account</a>
+          `;
+        }
+        document.querySelectorAll('main > section').forEach((sec, idx) => {
+          if (idx === 0 || idx === 2) return;
+          sec.style.display = 'none';
+        });
+        const metrics = document.querySelector('.metrics-strip');
+        if (metrics) metrics.style.display = 'none';
+
+        const introRich = document.createElement('div');
+        introRich.innerHTML = `
+          <section class="section">
+            <div class="container">
+              <div class="section-header">
+                <div>
+                  <div class="section-kicker">Inside GrowMate</div>
+                  <h2>Everything a home gardener needs in one calm space</h2>
+                  <p class="section-desc">Whether you are growing herbs on an apartment windowsill, fruit trees on a terrace, or managing a neighborhood nursery, GrowMate brings guides, local stock, books, and community wisdom together.</p>
+                </div>
+              </div>
+              <div class="card-grid">
+                <article class="card">
+                  <div class="card-media"><img src="/assets/images/heirloom-tomatoes.jpg" alt="Heirloom tomatoes" loading="lazy" /></div>
+                  <div class="card-body">
+                    <div class="section-kicker">01 · Plants</div>
+                    <h3 class="card-title">24 Curated Plant Profiles</h3>
+                    <p class="card-text">Filter by sunlight, difficulty, category, and season. Every plant includes soil mix, pot size, watering rhythm, pest prevention, and a ten-step growing guide.</p>
+                  </div>
+                </article>
+                <article class="card">
+                  <div class="card-media"><img src="/assets/images/flowers-jasmine-marigold.jpg" alt="Jasmine and marigold nursery blooms" loading="lazy" /></div>
+                  <div class="card-body">
+                    <div class="section-kicker">02 · Nurseries</div>
+                    <h3 class="card-title">Local Nursery Directory</h3>
+                    <p class="card-text">Search nurseries by district, town, pincode, or plant stock. Send direct enquiries, read honest gardener ratings, comment on service, and suggest new nurseries.</p>
+                  </div>
+                </article>
+                <article class="card">
+                  <div class="card-media"><img src="/assets/images/herbs-tulsi-basil.jpg" alt="Potted herbs and tulsi" loading="lazy" /></div>
+                  <div class="card-body">
+                    <div class="section-kicker">03 · Books &amp; Reading Room</div>
+                    <h3 class="card-title">Gardening Library &amp; Ratings</h3>
+                    <p class="card-text">Browse classic and modern books on living soil, organic vegetables, indoor foliage, and herbs. Save favorites, read summaries, and share your star ratings and opinions.</p>
+                  </div>
+                </article>
+                <article class="card">
+                  <div class="card-media"><img src="/assets/images/community-planting.jpg" alt="Community gardening" loading="lazy" /></div>
+                  <div class="card-body">
+                    <div class="section-kicker">04 · Community Journal</div>
+                    <h3 class="card-title">Learn With Fellow Growers</h3>
+                    <p class="card-text">Share harvest stories, post garden photos, ask plant-care questions, like helpful tips, and reply to comments from home growers and verified experts.</p>
+                  </div>
+                </article>
+                <article class="card">
+                  <div class="card-media"><img src="/assets/images/ornamental-succulents.jpg" alt="Indoor succulents and snake plant" loading="lazy" /></div>
+                  <div class="card-body">
+                    <div class="section-kicker">05 · My Garden</div>
+                    <h3 class="card-title">Personal Tracker &amp; Reminders</h3>
+                    <p class="card-text">Add catalog plants or your own custom plant names, log growth stage updates with photos, and stay on top of watering, pruning, and feeding reminders.</p>
+                  </div>
+                </article>
+                <article class="card">
+                  <div class="card-media"><img src="/assets/images/citrus-fruits.jpg" alt="Meyer lemon and strawberries" loading="lazy" /></div>
+                  <div class="card-body">
+                    <div class="section-kicker">06 · Settings &amp; Themes</div>
+                    <h3 class="card-title">Built Around Your Comfort</h3>
+                    <p class="card-text">Switch seamlessly between calm Light Theme and cozy Dark Theme, save your favorite plants and books, manage unique secure passwords, and share GrowMate with friends.</p>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <section class="section section-ivory">
+            <div class="container">
+              <div class="section-header">
+                <div>
+                  <div class="section-kicker">Who It's For</div>
+                  <h2>One platform for gardeners, nurseries &amp; experts</h2>
+                </div>
+              </div>
+              <div class="quote-grid">
+                <div class="card" style="padding:26px;">
+                  <div class="section-kicker">Home Gardeners</div>
+                  <h3 style="font-size:1.5rem;margin-bottom:8px;">Grow with confidence</h3>
+                  <p class="card-text">Explore plants, track your personal garden (including custom plants), rate nurseries &amp; books, save favorites, and connect in the community.</p>
+                </div>
+                <div class="card" style="padding:26px;">
+                  <div class="section-kicker">Nursery Owners</div>
+                  <h3 style="font-size:1.5rem;margin-bottom:8px;">Reach local growers</h3>
+                  <p class="card-text">Create a nursery partner account, list available plant stock with pricing, receive customer enquiries, and build trust through ratings and reviews.</p>
+                </div>
+                <div class="card" style="padding:26px;">
+                  <div class="section-kicker">Gardening Experts</div>
+                  <h3 style="font-size:1.5rem;margin-bottom:8px;">Share verified wisdom</h3>
+                  <p class="card-text">Apply for verified expert status, answer tricky community questions, and contribute structured growing guides for new gardeners.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="container">
+              <div class="card" style="padding:44px;text-align:center;max-width:780px;margin:0 auto;">
+                <div class="section-kicker">Get Started Free</div>
+                <h2 style="font-size:2.3rem;margin-bottom:12px;">Ready to start your greener journey?</h2>
+                <p style="font-size:0.98rem;color:var(--muted);max-width:56ch;margin:0 auto 24px;">
+                  Sign in or create your account in under a minute to unlock the full plant library, nursery directory, reading room, personal tracker, and community journal.
+                </p>
+                <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+                  <a href="/login.html" class="btn btn-primary">Sign In</a>
+                  <a href="/register.html" class="btn btn-accent">Create Free Account</a>
+                </div>
+              </div>
+            </div>
+          </section>
+        `;
+        document.querySelector('main').appendChild(introRich);
+        return;
+      }
+
+      try {
+        const [plants, categories, books, nurseries, posts] = await Promise.all([
+          request('/api/plants'),
+          request('/api/categories'),
+          request('/api/books'),
+          request('/api/nurseries'),
+          request('/api/community/posts')
+        ]);
+
+        document.getElementById('m-plants').textContent = plants.length;
+        document.getElementById('m-categories').textContent = categories.length;
+        document.getElementById('m-books').textContent = books.length;
+        document.getElementById('m-nurseries').textContent = nurseries.length;
+
+        const featured = plants.filter(p => p.featured).slice(0, 6);
+        document.getElementById('featured-plants').innerHTML = (featured.length ? featured : plants.slice(0, 6)).map(p => `
+          <article class="card">
+            <div class="card-media">${plantMedia(p)}</div>
+            <div class="card-body">
+              <div class="meta-line">
+                <span>${esc(p.categoryName)}</span>
+                <span class="meta-sep">·</span>
+                <span>${esc(p.difficulty.charAt(0) + p.difficulty.slice(1).toLowerCase())}</span>
+                <span class="meta-sep">·</span>
+                <span>${esc(p.growingSeason)}</span>
+              </div>
+              <h3 class="card-title">${esc(p.name)}</h3>
+              <div class="card-scientific">${esc(p.scientificName)}</div>
+              <p class="card-text">${esc(p.shortSummary)}</p>
+              <div class="card-footer">
+                <span style="font-size:0.8rem;color:var(--muted);">${esc(p.sunlightReq.split('(')[0].trim())}</span>
+                <a href="/plant-details.html?id=${encodeURIComponent(p.id)}" class="btn btn-secondary btn-sm">Read Guide</a>
+              </div>
+            </div>
+          </article>
+        `).join('');
+
+        document.getElementById('home-categories').innerHTML = categories.map(c => `
+          <a href="/plants.html?categoryId=${encodeURIComponent(c.id)}" class="category-tile">
+            ${categoryIcon(c.iconName)}
+            <h3>${esc(c.name)}</h3>
+            <p>${esc(c.description)}</p>
+          </a>
+        `).join('');
+
+        document.getElementById('home-community').innerHTML = posts.slice(0, 3).map(post => `
+          <article class="card">
+            ${post.imageUrl ? `<div class="card-media"><img src="${window.GrowMateUI.safeUrl(post.imageUrl)}" alt="${esc(post.title)}" loading="lazy" /></div>` : ''}
+            <div class="card-body">
+              <div class="meta-line">
+                <span>${esc(post.postType.charAt(0) + post.postType.slice(1).toLowerCase())}</span>
+                <span class="meta-sep">·</span>
+                <span>${esc(formatDate(post.createdAt))}</span>
+              </div>
+              <h3 class="card-title">${esc(post.title)}</h3>
+              <p class="card-text">${esc(post.content.slice(0, 140))}${post.content.length > 140 ? '…' : ''}</p>
+              <div class="card-footer">
+                <span style="font-size:0.82rem;color:var(--muted);">${esc(post.authorName)}</span>
+                <span class="tabular" style="font-size:0.82rem;color:var(--olive);">${post.likeCount || 0} likes</span>
+              </div>
+            </div>
+          </article>
+        `).join('') || '<div class="empty-state"><h3>Community stories are growing</h3><p>Sign in to share your first plant update.</p></div>';
+
+        document.getElementById('home-books').innerHTML = books.slice(0, 4).map(b => `
+          <article class="card">
+            <div class="book-cover" style="background:${esc(b.coverTone || '#315B43')};">
+              <div class="book-cover-cat">${esc(b.category)}</div>
+              <div class="book-cover-title">${esc(b.title)}</div>
+              <div class="book-cover-author">${esc(b.author)}</div>
+            </div>
+            <div class="card-body">
+              <div class="meta-line"><span class="tabular">${esc(b.publishedYear)}</span><span class="meta-sep">·</span><span class="tabular">${esc(b.pages)} pages</span></div>
+              <p class="card-text">${esc(b.description.slice(0, 96))}…</p>
+              <div class="card-footer">
+                <a href="/books.html" class="btn btn-secondary btn-sm">Details</a>
+              </div>
+            </div>
+          </article>
+        `).join('');
+
+        document.getElementById('home-nurseries').innerHTML = nurseries.slice(0, 4).map(n => `
+          <article class="card">
+            <div class="card-body">
+              <div class="meta-line">
+                <span>${esc(n.town)}, ${esc(n.district)}</span>
+                <span class="meta-sep">·</span>
+                <span class="mono">${esc(n.pincode)}</span>
+                ${n.demoData ? '<span class="meta-sep">·</span><span>Demonstration Listing</span>' : ''}
+              </div>
+              <h3 class="card-title">${esc(n.nurseryName)}</h3>
+              <p class="card-text">${esc(n.description)}</p>
+              <div class="card-footer">
+                <span class="mono" style="font-size:0.82rem;color:var(--forest);">${esc(n.phone)}</span>
+                <a href="/nurseries.html" class="btn btn-secondary btn-sm">View Stock</a>
+              </div>
+            </div>
+          </article>
+        `).join('');
+      } catch (err) {
+        document.getElementById('featured-plants').innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>
