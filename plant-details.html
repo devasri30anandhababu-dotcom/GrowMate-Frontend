@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plant Guide — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="section" style="padding-top:40px;">
+    <div class="container" id="detail-root">
+      <div class="empty-state"><p>Loading botanical profile…</p></div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, safeUrl, plantMedia, mountHeader, mountFooter, toast, formatDate } = window.GrowMateUI;
+      const user = await mountHeader('plants');
+      mountFooter();
+      if (!user) { window.location.href = '/login.html'; return; }
+
+      const id = new URLSearchParams(window.location.search).get('id');
+      const root = document.getElementById('detail-root');
+      if (!id) {
+        root.innerHTML = '<div class="empty-state"><h3>Select a plant</h3><p><a href="/plants.html" class="btn btn-primary btn-sm">Browse Plants</a></p></div>';
+        return;
+      }
+
+      async function render() {
+        try {
+          const data = await request(`/api/plants/${encodeURIComponent(id)}`);
+          const p = data.plant;
+          const guides = data.guides || [];
+          const stages = data.growthStages || [];
+          const books = data.books || [];
+          const reviews = data.reviews || [];
+          document.title = `${p.name} — GrowMate`;
+
+          const guide = guides[0];
+          const steps = guide ? [
+            ['01', 'Before Planting', guide.beforePlanting],
+            ['02', 'Seed or Sapling Preparation', guide.seedSaplingPrep],
+            ['03', 'Soil Preparation', guide.soilPreparation],
+            ['04', 'Planting Procedure', guide.plantingProcedure],
+            ['05', 'Watering Rhythm', guide.wateringInstructions],
+            ['06', 'Sunlight Exposure', guide.sunlightInstructions],
+            ['07', 'Fertilizer Schedule', guide.fertilizerInstructions],
+            ['08', 'Growth Stages', guide.growthStagesSummary],
+            ['09', 'Pest Prevention', guide.pestPrevention],
+            ['10', 'Harvesting & Maintenance', guide.harvestingMaintenance]
+          ] : [];
+
+          root.innerHTML = `
+            <div style="margin-bottom:22px;"><a href="/plants.html" style="font-size:0.88rem;color:var(--olive);">← Back to Plant Explorer</a></div>
+            <div class="detail-hero">
+              <div class="detail-photo">${plantMedia(p)}</div>
+              <div>
+                <div class="meta-line" style="margin-bottom:10px;">
+                  <span>${esc(p.categoryName)}</span><span class="meta-sep">·</span>
+                  <span>${esc(p.difficulty.charAt(0) + p.difficulty.slice(1).toLowerCase())}</span><span class="meta-sep">·</span>
+                  <span>${esc(p.growingSeason)}</span>
+                </div>
+                <h1 style="font-size:clamp(2.2rem,4vw,3.1rem);">${esc(p.name)}</h1>
+                <div class="card-scientific" style="font-size:1.05rem;margin:6px 0 16px;">${esc(p.scientificName)}</div>
+                <p style="color:var(--muted);margin:0 0 22px;">${esc(p.description)}</p>
+                <div style="display:flex;flex-wrap:wrap;gap:12px;">
+                  <button type="button" class="btn btn-primary" id="add-garden-btn">Add to My Garden</button>
+                  <button type="button" class="btn btn-secondary" id="fav-plant-btn">Save Favorite</button>
+                </div>
+                <dl class="spec-dl">
+                  <div class="spec-item"><dt>Ideal Temperature</dt><dd>${esc(p.idealTemperature)}</dd></div>
+                  <div class="spec-item"><dt>Sunlight</dt><dd>${esc(p.sunlightReq)}</dd></div>
+                  <div class="spec-item"><dt>Watering Frequency</dt><dd>${esc(p.wateringFreq)}</dd></div>
+                  <div class="spec-item"><dt>Growing Duration</dt><dd>${esc(p.growingDuration)}</dd></div>
+                  <div class="spec-item"><dt>Soil Requirements</dt><dd>${esc(p.soilReq)}</dd></div>
+                  <div class="spec-item"><dt>Pot Requirements</dt><dd>${esc(p.potReq)}</dd></div>
+                  <div class="spec-item"><dt>Fertilizer</dt><dd>${esc(p.fertilizerRec)}</dd></div>
+                  <div class="spec-item"><dt>Propagation</dt><dd>${esc(p.propagationMethods)}</dd></div>
+                  <div class="spec-item"><dt>Common Diseases</dt><dd>${esc(p.commonDiseases)}</dd></div>
+                  <div class="spec-item"><dt>Prevention</dt><dd>${esc(p.preventionMethods)}</dd></div>
+                </dl>
+              </div>
+            </div>
+
+            ${stages.length ? `
+              <section style="margin-top:64px;">
+                <div class="section-kicker">Lifecycle Timeline</div>
+                <h2 style="font-size:2.1rem;margin-bottom:24px;">Growth Stages</h2>
+                <div class="steps-grid">
+                  ${stages.map(s => `
+                    <div class="step-card">
+                      <div class="step-num">Stage ${esc(s.stageOrder)} · ${esc(s.durationDays)}</div>
+                      <h3>${esc(s.stageName)}</h3>
+                      <p>${esc(s.description)}</p>
+                      ${s.careTip ? `<p style="color:var(--botanical);margin-top:8px;font-size:0.84rem;">Tip: ${esc(s.careTip)}</p>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </section>` : ''}
+
+            <section style="margin-top:64px;">
+              <div class="section-kicker">${guide && guide.isExpertVerified ? 'Verified Expert Guide' : 'Structured Cultivation'}</div>
+              <h2 style="font-size:2.1rem;margin-bottom:10px;">${guide ? esc(guide.title) : 'Ten-Step Growing Guide'}</h2>
+              ${guide ? `
+                <div class="card" style="padding:12px 28px;margin-top:20px;">
+                  ${steps.map(([idx, title, text]) => `
+                    <div class="guide-step">
+                      <div class="guide-index">${idx}</div>
+                      <div><h4>${title}</h4><p>${esc(text)}</p></div>
+                    </div>
+                  `).join('')}
+                </div>` : `<div class="notice notice-info">Use the care specifications above as your baseline. Verified gardening experts can submit a ten-step guide for this plant from the Partner Portal.</div>`}
+            </section>
+
+            ${books.length ? `
+              <section style="margin-top:64px;">
+                <div class="section-kicker">Further Reading</div>
+                <h2 style="font-size:2.1rem;margin-bottom:20px;">Recommended Books</h2>
+                <div class="card-grid-2">
+                  ${books.map(b => `
+                    <article class="card">
+                      <div class="card-body">
+                        <div class="meta-line"><span>${esc(b.category)}</span><span class="meta-sep">·</span><span>${esc(b.author)}</span></div>
+                        <h3 class="card-title">${esc(b.title)}</h3>
+                        <p class="card-text">${esc(b.relevanceNote || b.description)}</p>
+                        <div class="card-footer">
+                          <a href="${safeUrl(b.externalUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Find on ${esc(b.linkLabel || 'Library')}</a>
+                        </div>
+                      </div>
+                    </article>
+                  `).join('')}
+                </div>
+              </section>` : ''}
+
+            <section style="margin-top:64px;">
+              <div class="section-header" style="margin-bottom:20px;">
+                <div>
+                  <div class="section-kicker">Grower Notes</div>
+                  <h2 style="font-size:2.1rem;">Plant Reviews</h2>
+                </div>
+              </div>
+              <div class="card-grid-2" style="align-items:start;">
+                <div style="display:flex;flex-direction:column;gap:16px;">
+                  ${reviews.length ? reviews.map(r => `
+                    <article class="card"><div class="card-body">
+                      <div class="meta-line"><span>${esc(r.userName)}</span><span class="meta-sep">·</span><span class="tabular">${esc(r.rating)} / 5 stars</span><span class="meta-sep">·</span><span>${esc(formatDate(r.createdAt))}</span></div>
+                      ${r.title ? `<h3 class="card-title" style="font-size:1.25rem;">${esc(r.title)}</h3>` : ''}
+                      <p class="card-text">${esc(r.comment)}</p>
+                      ${user && user.id === r.userId ? `<div class="card-footer"><button type="button" class="btn btn-secondary btn-sm del-rev" data-id="${esc(r.id)}">Delete</button></div>` : ''}
+                    </div></article>
+                  `).join('') : '<div class="empty-state"><h3>No reviews yet</h3><p>Share how this plant grew in your space.</p></div>'}
+                </div>
+                <div class="card" style="padding:24px;">
+                  <h3 style="font-size:1.5rem;margin-bottom:14px;">Share your experience</h3>
+                  ${user ? `
+                    <form id="review-form">
+                      <div class="field"><label for="r-rating">Rating</label>
+                        <select class="select" id="r-rating"><option value="5">5 — Thriving</option><option value="4">4 — Great</option><option value="3">3 — Good</option><option value="2">2 — Tricky</option><option value="1">1 — Difficult</option></select>
+                      </div>
+                      <div class="field"><label for="r-title">Headline</label><input class="input" id="r-title" placeholder="Short summary" /></div>
+                      <div class="field"><label for="r-comment">Notes</label><textarea class="textarea" id="r-comment" required placeholder="Light, soil, watering results…"></textarea></div>
+                      <button type="submit" class="btn btn-primary btn-sm">Submit Review</button>
+                    </form>
+                  ` : '<p style="color:var(--muted);font-size:0.9rem;">Please <a href="/login.html" style="color:var(--forest);text-decoration:underline;font-weight:600;">sign in</a> to rate and review this plant.</p>'}
+                </div>
+              </div>
+            </section>
+          `;
+
+          document.getElementById('add-garden-btn').addEventListener('click', async () => {
+            if (!user) { window.location.href = '/login.html'; return; }
+            try {
+              await request('/api/garden', { method: 'POST', body: { plantId: p.id, nickname: p.name, locationLabel: 'Balcony' } });
+              toast(`${p.name} added to My Garden.`);
+            } catch (err) { toast(err.message); }
+          });
+
+          document.getElementById('fav-plant-btn').addEventListener('click', async () => {
+            if (!user) { window.location.href = '/login.html'; return; }
+            try {
+              const res = await request(`/api/favorites/plants/${encodeURIComponent(p.id)}`, { method: 'POST' });
+              toast(res.saved ? 'Saved to favorites.' : 'Removed from favorites.');
+            } catch (err) { toast(err.message); }
+          });
+
+          document.querySelectorAll('.del-rev').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              try {
+                await request(`/api/reviews/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
+                toast('Review deleted.');
+                render();
+              } catch (err) { toast(err.message); }
+            });
+          });
+
+          const rf = document.getElementById('review-form');
+          if (rf) {
+            rf.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              try {
+                await request(`/api/plants/${encodeURIComponent(p.id)}/reviews`, {
+                  method: 'POST',
+                  body: {
+                    rating: Number(document.getElementById('r-rating').value),
+                    title: document.getElementById('r-title').value.trim(),
+                    comment: document.getElementById('r-comment').value.trim()
+                  }
+                });
+                toast('Thank you for sharing your review.');
+                render();
+              } catch (err) { toast(err.message); }
+            });
+          }
+        } catch (err) {
+          root.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      }
+
+      await render();
+    })();
+  </script>
+</body>
+</html>
