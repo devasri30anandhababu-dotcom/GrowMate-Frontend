@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Console — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <div class="dash-shell" id="admin-root"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, mountHeader, toast, formatDate } = window.GrowMateUI;
+      const user = await mountHeader('');
+      if (!user) { window.location.href = '/login.html'; return; }
+      if (user.role !== 'ADMIN') {
+        document.getElementById('admin-root').innerHTML = '<main class="dash-main" style="grid-column:1/-1;"><div class="notice notice-error">Administrator access required.</div></main>';
+        return;
+      }
+
+      const root = document.getElementById('admin-root');
+      root.innerHTML = `
+        <aside class="dash-sidebar">
+          <div class="dash-side-title">Administration</div>
+          <button type="button" class="dash-nav-btn active" data-sec="overview">Overview</button>
+          <button type="button" class="dash-nav-btn" data-sec="add-nursery">Add Nursery</button>
+          <button type="button" class="dash-nav-btn" data-sec="approvals">Approvals</button>
+          <button type="button" class="dash-nav-btn" data-sec="users">Users</button>
+          <button type="button" class="dash-nav-btn" data-sec="reports">Moderation</button>
+          <button type="button" class="dash-nav-btn" data-sec="logs">Audit Logs</button>
+          <button type="button" id="a-logout" class="dash-nav-btn" style="margin-top:auto;">Sign Out</button>
+        </aside>
+        <main class="dash-main" id="admin-main"></main>
+      `;
+
+      const main = document.getElementById('admin-main');
+
+      async function render(sec) {
+        const data = await request('/api/admin/overview');
+        if (sec === 'overview') {
+          main.innerHTML = `
+            <div class="section-kicker">Platform Operations</div>
+            <h1 style="font-size:2.3rem;margin-bottom:22px;">Admin Dashboard</h1>
+            <div class="stat-grid">
+              <div class="stat-box"><div class="stat-label">Total Users</div><div class="stat-num tabular">${data.totalUsers}</div></div>
+              <div class="stat-box"><div class="stat-label">Plants</div><div class="stat-num tabular">${data.totalPlants}</div></div>
+              <div class="stat-box"><div class="stat-label">Nurseries</div><div class="stat-num tabular">${data.totalNurseries}</div></div>
+              <div class="stat-box"><div class="stat-label">Pending Approvals</div><div class="stat-num tabular">${data.pendingNurseries + data.pendingExperts + data.pendingGuides + data.pendingSuggestions}</div></div>
+            </div>
+            <div class="card-grid-2">
+              <section class="card" style="padding:22px;">
+                <h2 style="font-size:1.5rem;margin-bottom:10px;">Pending Queue Summary</h2>
+                <div class="table-wrap"><table><tbody>
+                  <tr><td>Nursery Applications</td><td class="tabular">${data.pendingNurseries}</td></tr>
+                  <tr><td>Expert Applications</td><td class="tabular">${data.pendingExperts}</td></tr>
+                  <tr><td>Expert Guides</td><td class="tabular">${data.pendingGuides}</td></tr>
+                  <tr><td>Nursery Suggestions</td><td class="tabular">${data.pendingSuggestions}</td></tr>
+                  <tr><td>Open Moderation Reports</td><td class="tabular">${data.openReports}</td></tr>
+                </tbody></table></div>
+              </section>
+              <section class="card" style="padding:22px;">
+                <h2 style="font-size:1.5rem;margin-bottom:10px;">Recent Activity</h2>
+                ${(data.recentLogs || []).slice(0, 6).map(l => `
+                  <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:0.86rem;">
+                    <strong>${esc(l.action)}</strong> — ${esc(l.summary)}
+                    <div style="font-size:0.76rem;color:var(--olive);">${esc(l.actorEmail || 'system')} · ${esc(formatDate(l.createdAt))}</div>
+                  </div>
+                `).join('') || '<p style="color:var(--muted);">No activity yet.</p>'}
+              </section>
+            </div>`;
+        } else if (sec === 'add-nursery') {
+          main.innerHTML = `
+            <div class="section-kicker">Nursery Directory</div>
+            <h1 style="font-size:2.2rem;margin-bottom:18px;">Add New Nursery</h1>
+            <div class="card" style="padding:26px;max-width:760px;">
+              <div id="an-msg"></div>
+              <form id="an-form">
+                <div class="form-grid">
+                  <div class="field"><label for="an-name">Nursery Name</label><input class="input" id="an-name" required /></div>
+                  <div class="field"><label for="an-owner">Owner Name</label><input class="input" id="an-owner" placeholder="Verified Partner" /></div>
+                  <div class="field"><label for="an-phone">Contact Phone</label><input class="input" id="an-phone" required /></div>
+                  <div class="field"><label for="an-email">Email</label><input class="input" id="an-email" type="email" placeholder="nursery@example.com" /></div>
+                  <div class="field"><label for="an-district">District</label><input class="input" id="an-district" required /></div>
+                  <div class="field"><label for="an-town">Town</label><input class="input" id="an-town" required /></div>
+                  <div class="field"><label for="an-pin">Pincode</label><input class="input" id="an-pin" required /></div>
+                  <div class="field"><label for="an-hours">Opening Hours</label><input class="input" id="an-hours" value="Mon–Sat, 8:00 AM – 6:30 PM" /></div>
+                </div>
+                <div class="field"><label for="an-addr">Full Street Address</label><input class="input" id="an-addr" required /></div>
+                <div class="field"><label for="an-desc">Description &amp; Specialties</label><textarea class="textarea" id="an-desc" required placeholder="Native saplings, organic compost, flowering pots…"></textarea></div>
+                <button type="submit" class="btn btn-primary">Publish Nursery</button>
+              </form>
+            </div>
+          `;
+          document.getElementById('an-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const box = document.getElementById('an-msg');
+            box.innerHTML = '';
+            try {
+              await request('/api/admin/nurseries', {
+                method: 'POST',
+                body: {
+                  nurseryName: document.getElementById('an-name').value.trim(),
+                  ownerName: document.getElementById('an-owner').value.trim(),
+                  phone: document.getElementById('an-phone').value.trim(),
+                  email: document.getElementById('an-email').value.trim(),
+                  district: document.getElementById('an-district').value.trim(),
+                  town: document.getElementById('an-town').value.trim(),
+                  pincode: document.getElementById('an-pin').value.trim(),
+                  openingHours: document.getElementById('an-hours').value.trim(),
+                  address: document.getElementById('an-addr').value.trim(),
+                  description: document.getElementById('an-desc').value.trim()
+                }
+              });
+              box.innerHTML = '<div class="notice notice-success">New nursery added and published live in the directory!</div>';
+              e.target.reset();
+              toast('Nursery published.');
+            } catch (err) {
+              box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+            }
+          });
+        } else if (sec === 'approvals') {
+          const all = await request('/api/admin/approvals');
+          main.innerHTML = `
+            <h1 style="font-size:2.2rem;margin-bottom:20px;">Approvals Queue</h1>
+            <h2 style="font-size:1.4rem;margin:18px 0 10px;">Nurseries</h2>
+            <div class="table-wrap" style="margin-bottom:22px;"><table>
+              <thead><tr><th>Nursery</th><th>Location</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>${all.nurseries.map(n => `
+                <tr>
+                  <td>${esc(n.nurseryName)}</td>
+                  <td>${esc(n.town)}, ${esc(n.district)}</td>
+                  <td>${esc(n.status)}</td>
+                  <td style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-primary btn-sm act-nursery" data-id="${esc(n.id)}" data-status="APPROVED">Approve</button>
+                    <button type="button" class="btn btn-danger btn-sm act-nursery" data-id="${esc(n.id)}" data-status="REJECTED">Reject</button>
+                  </td>
+                </tr>`).join('')}</tbody>
+            </table></div>
+            <h2 style="font-size:1.4rem;margin:18px 0 10px;">Expert Applications</h2>
+            <div class="table-wrap" style="margin-bottom:22px;"><table>
+              <thead><tr><th>Applicant</th><th>Expertise</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>${all.experts.map(e => `
+                <tr>
+                  <td>${esc(e.fullName)}</td><td>${esc(e.expertiseAreas)}</td><td>${esc(e.status)}</td>
+                  <td style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-primary btn-sm act-expert" data-id="${esc(e.id)}" data-status="APPROVED">Verify</button>
+                    <button type="button" class="btn btn-danger btn-sm act-expert" data-id="${esc(e.id)}" data-status="REJECTED">Reject</button>
+                  </td>
+                </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No expert applications.</td></tr>'}</tbody>
+            </table></div>
+            <h2 style="font-size:1.4rem;margin:18px 0 10px;">Submitted Growing Guides</h2>
+            <div class="table-wrap" style="margin-bottom:22px;"><table>
+              <thead><tr><th>Title</th><th>Plant</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>${all.guides.map(g => `
+                <tr>
+                  <td>${esc(g.title)}</td><td>${esc(g.plantName)}</td><td>${esc(g.status)}</td>
+                  <td style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-primary btn-sm act-guide" data-id="${esc(g.id)}" data-status="APPROVED">Publish</button>
+                    <button type="button" class="btn btn-danger btn-sm act-guide" data-id="${esc(g.id)}" data-status="REJECTED">Reject</button>
+                  </td>
+                </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No pending guides.</td></tr>'}</tbody>
+            </table></div>
+            <h2 style="font-size:1.4rem;margin:18px 0 10px;">User Nursery Suggestions</h2>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Name</th><th>Location</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>${all.suggestions.map(s => `
+                <tr>
+                  <td>${esc(s.nurseryName)}</td><td>${esc(s.town)}, ${esc(s.district)}</td><td>${esc(s.status)}</td>
+                  <td style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-primary btn-sm act-sug" data-id="${esc(s.id)}" data-status="APPROVED">Approve &amp; List</button>
+                    <button type="button" class="btn btn-danger btn-sm act-sug" data-id="${esc(s.id)}" data-status="REJECTED">Reject</button>
+                  </td>
+                </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No nursery suggestions yet.</td></tr>'}</tbody>
+            </table></div>
+          `;
+          main.querySelectorAll('.act-nursery').forEach(b => b.addEventListener('click', async () => { await request(`/api/admin/nurseries/${b.dataset.id}/status`, { method: 'PATCH', body: { status: b.dataset.status } }); toast('Nursery status updated.'); render('approvals'); }));
+          main.querySelectorAll('.act-expert').forEach(b => b.addEventListener('click', async () => { await request(`/api/admin/experts/${b.dataset.id}/status`, { method: 'PATCH', body: { status: b.dataset.status } }); toast('Expert application updated.'); render('approvals'); }));
+          main.querySelectorAll('.act-guide').forEach(b => b.addEventListener('click', async () => { await request(`/api/admin/guides/${b.dataset.id}/status`, { method: 'PATCH', body: { status: b.dataset.status } }); toast('Guide status updated.'); render('approvals'); }));
+          main.querySelectorAll('.act-sug').forEach(b => b.addEventListener('click', async () => { await request(`/api/admin/suggestions/${b.dataset.id}/status`, { method: 'PATCH', body: { status: b.dataset.status } }); toast('Suggestion reviewed.'); render('approvals'); }));
+        } else if (sec === 'users') {
+          const users = await request('/api/admin/users');
+          main.innerHTML = `
+            <h1 style="font-size:2.2rem;margin-bottom:20px;">User Accounts</h1>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Location</th><th>Status</th><th></th></tr></thead>
+              <tbody>${users.map(u => `
+                <tr>
+                  <td>${esc(u.fullName)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}</td>
+                  <td>${esc(u.town)}, ${esc(u.district)}</td>
+                  <td>${u.active ? 'Active' : 'Deactivated'}</td>
+                  <td>${u.id !== user.id ? `<button type="button" class="btn btn-secondary btn-sm tog-user" data-id="${esc(u.id)}">${u.active ? 'Deactivate' : 'Activate'}</button>` : ''}</td>
+                </tr>`).join('')}</tbody>
+            </table></div>`;
+          main.querySelectorAll('.tog-user').forEach(b => b.addEventListener('click', async () => { await request(`/api/admin/users/${b.dataset.id}/toggle`, { method: 'PATCH' }); toast('Account updated.'); render('users'); }));
+        } else if (sec === 'reports') {
+          const reports = await request('/api/admin/reports');
+          main.innerHTML = `
+            <h1 style="font-size:2.2rem;margin-bottom:20px;">Moderation Reports</h1>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Type</th><th>Target ID</th><th>Reason</th><th>Status</th><th></th></tr></thead>
+              <tbody>${reports.map(r => `
+                <tr>
+                  <td>${esc(r.targetType)}</td><td class="tabular">${esc(r.targetId)}</td><td>${esc(r.reason)}</td><td>${esc(r.status)}</td>
+                  <td>${r.status === 'OPEN' ? `<button type="button" class="btn btn-primary btn-sm res-rep" data-id="${esc(r.id)}">Resolve</button>` : ''}</td>
+                </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No moderation reports.</td></tr>'}</tbody>
+            </table></div>`;
+          main.querySelectorAll('.res-rep').forEach(b => b.addEventListener('click', async () => { await request(`/api/admin/reports/${b.dataset.id}/resolve`, { method: 'PATCH' }); toast('Report resolved.'); render('reports'); }));
+        } else if (sec === 'logs') {
+          main.innerHTML = `
+            <h1 style="font-size:2.2rem;margin-bottom:20px;">Audit Logs</h1>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Action</th><th>Actor</th><th>Summary</th><th>Time</th></tr></thead>
+              <tbody>${(data.recentLogs || []).map(l => `
+                <tr><td>${esc(l.action)}</td><td>${esc(l.actorEmail || 'system')}</td><td>${esc(l.summary)}</td><td class="mono">${esc(formatDate(l.createdAt))}</td></tr>
+              `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No log entries.</td></tr>'}</tbody>
+            </table></div>`;
+        }
+      }
+
+      root.querySelectorAll('.dash-nav-btn[data-sec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          root.querySelectorAll('.dash-nav-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          render(btn.dataset.sec);
+        });
+      });
+      document.getElementById('a-logout').addEventListener('click', async () => {
+        await request('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/index.html';
+      });
+      await render('overview');
+    })();
+  </script>
+</body>
+</html>
