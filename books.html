@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gardening Books — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <div class="section-kicker">Reading Room</div>
+      <h1>Gardening Books</h1>
+      <p>Read summaries, save favorites to your dashboard, and share your star rating and opinion with fellow gardeners.</p>
+    </div>
+  </section>
+
+  <main class="section" style="padding-top:36px;">
+    <div class="container">
+      <div class="toolbar">
+        <input type="search" id="b-search" class="input" placeholder="Search title or author…" />
+        <select id="b-cat" class="select">
+          <option value="">All Subjects</option>
+        </select>
+        <button type="button" id="b-reset" class="btn btn-secondary btn-sm">Reset</button>
+      </div>
+      <div class="card-grid-4" id="books-grid"></div>
+    </div>
+  </main>
+
+  <!-- Book Reader, Rating & Opinion Modal -->
+  <div class="modal-backdrop" id="book-modal" role="dialog" aria-modal="true">
+    <div class="modal-panel" style="max-width:680px;max-height:88vh;overflow-y:auto;">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker" id="bm-cat" style="margin-bottom:4px;"></div>
+          <h3 style="font-size:1.8rem;" id="bm-title">Book</h3>
+          <div id="bm-author" style="font-size:0.9rem;color:var(--muted);margin-top:2px;"></div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="bm-close">Close</button>
+      </div>
+
+      <div id="bm-meta" class="meta-line" style="margin-bottom:14px;"></div>
+      <p id="bm-desc" style="font-size:0.96rem;line-height:1.7;color:var(--ink);margin:0 0 18px;"></p>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="bm-save">Save Book</button>
+        <a id="bm-ext" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open External Library</a>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h4 style="font-size:1.35rem;">Reader Ratings &amp; Opinions</h4>
+        <div id="bm-avg" class="mono" style="font-size:0.9rem;color:var(--forest);font-weight:600;"></div>
+      </div>
+
+      <div id="bm-review-msg"></div>
+      <form id="bm-review-form" style="margin-bottom:22px;">
+        <div class="field">
+          <label for="bm-rating">Your Rating</label>
+          <select id="bm-rating" class="select" required>
+            <option value="5">★★★★★ — Excellent (5/5)</option>
+            <option value="4">★★★★☆ — Very Helpful (4/5)</option>
+            <option value="3">★★★☆☆ — Good (3/5)</option>
+            <option value="2">★★☆☆☆ — Fair (2/5)</option>
+            <option value="1">★☆☆☆☆ — Needs Improvement (1/5)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="bm-opinion">Your Opinion / Key Takeaway</label>
+          <textarea id="bm-opinion" class="textarea" style="min-height:80px;" placeholder="What did you enjoy or learn from this book?" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Submit Rating &amp; Opinion</button>
+      </form>
+
+      <div id="bm-reviews-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
+
+  <div id="site-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, safeUrl, mountHeader, mountFooter, toast, formatDate } = window.GrowMateUI;
+      const user = await mountHeader('books');
+      mountFooter();
+      if (!user) { window.location.href = '/login.html'; return; }
+
+      const allBooks = await request('/api/books');
+      const categories = [...new Set(allBooks.map(b => b.category))].sort();
+      const catEl = document.getElementById('b-cat');
+      catEl.innerHTML = '<option value="">All Subjects</option>' + categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+
+      let savedSet = new Set();
+      try { savedSet = new Set((await request('/api/favorites/books')).map(String)); } catch {}
+
+      let activeBook = null;
+      const modal = document.getElementById('book-modal');
+
+      function stars(n) {
+        const k = Math.max(1, Math.min(5, Number(n) || 5));
+        return '★'.repeat(k) + '☆'.repeat(5 - k);
+      }
+
+      async function loadReviews(bookId) {
+        const listEl = document.getElementById('bm-reviews-list');
+        const avgEl = document.getElementById('bm-avg');
+        listEl.innerHTML = '<p style="color:var(--muted);font-size:0.88rem;">Loading reviews…</p>';
+        try {
+          const data = await request(`/api/books/${encodeURIComponent(bookId)}/reviews`);
+          avgEl.textContent = data.count ? `★ ${data.averageRating} / 5 (${data.count} review${data.count === 1 ? '' : 's'})` : 'No ratings yet';
+          if (!data.reviews.length) {
+            listEl.innerHTML = '<p style="color:var(--muted);font-size:0.88rem;">Be the first to share your opinion on this book.</p>';
+            return;
+          }
+          listEl.innerHTML = data.reviews.map(r => `
+            <div style="padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--cream);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <strong style="font-size:0.9rem;">${esc(r.authorName)}</strong>
+                <span style="color:#C77B57;letter-spacing:1px;font-size:0.9rem;">${stars(r.rating)}</span>
+              </div>
+              <p style="margin:0 0 4px;font-size:0.88rem;color:var(--ink);">${esc(r.opinion)}</p>
+              <div style="font-size:0.75rem;color:var(--olive);">${esc(formatDate(r.createdAt))}</div>
+            </div>
+          `).join('');
+        } catch (err) {
+          listEl.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      }
+
+      function openModal(book) {
+        activeBook = book;
+        document.getElementById('bm-cat').textContent = book.category || 'Gardening';
+        document.getElementById('bm-title').textContent = book.title;
+        document.getElementById('bm-author').textContent = 'by ' + book.author;
+        document.getElementById('bm-meta').innerHTML = `<span class="tabular">${esc(book.publishedYear)}</span><span class="meta-sep">·</span><span class="tabular">${esc(book.pages)} pages</span>`;
+        document.getElementById('bm-desc').textContent = book.description;
+        document.getElementById('bm-ext').href = safeUrl(book.externalUrl);
+        document.getElementById('bm-save').textContent = savedSet.has(String(book.id)) ? 'Saved' : 'Save Book';
+        document.getElementById('bm-review-msg').innerHTML = '';
+        document.getElementById('bm-review-form').reset();
+        modal.classList.add('open');
+        loadReviews(book.id);
+      }
+
+      document.getElementById('bm-close').addEventListener('click', () => modal.classList.remove('open'));
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+
+      document.getElementById('bm-save').addEventListener('click', async () => {
+        if (!activeBook) return;
+        const id = String(activeBook.id);
+        const res = await request(`/api/favorites/books/${encodeURIComponent(id)}`, { method: 'POST' });
+        if (res.saved) { savedSet.add(id); toast('Book saved to favorites.'); }
+        else { savedSet.delete(id); toast('Removed from saved books.'); }
+        document.getElementById('bm-save').textContent = res.saved ? 'Saved' : 'Save Book';
+        load();
+      });
+
+      document.getElementById('bm-review-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!activeBook) return;
+        const box = document.getElementById('bm-review-msg');
+        box.innerHTML = '';
+        try {
+          await request(`/api/books/${encodeURIComponent(activeBook.id)}/reviews`, {
+            method: 'POST',
+            body: {
+              rating: Number(document.getElementById('bm-rating').value),
+              opinion: document.getElementById('bm-opinion').value.trim()
+            }
+          });
+          box.innerHTML = '<div class="notice notice-success">Thank you! Your rating and opinion have been saved.</div>';
+          e.target.reset();
+          loadReviews(activeBook.id);
+          toast('Rating saved.');
+        } catch (err) {
+          box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+
+      const grid = document.getElementById('books-grid');
+      async function load() {
+        const qs = new URLSearchParams();
+        const q = document.getElementById('b-search').value.trim();
+        if (q) qs.set('q', q);
+        if (catEl.value) qs.set('category', catEl.value);
+        const books = await request('/api/books?' + qs.toString());
+        if (!books.length) {
+          grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><h3>No books found</h3><p>Try a different title or subject filter.</p></div>';
+          return;
+        }
+        grid.innerHTML = books.map(b => {
+          const isSaved = savedSet.has(String(b.id));
+          return `
+            <article class="card">
+              <div class="book-cover" style="background:${esc(b.coverTone || '#315B43')};cursor:pointer;" data-open="${esc(b.id)}">
+                <div class="book-cover-cat">${esc(b.category)}</div>
+                <div class="book-cover-title">${esc(b.title)}</div>
+                <div class="book-cover-author">${esc(b.author)}</div>
+              </div>
+              <div class="card-body">
+                <div class="meta-line"><span class="tabular">${esc(b.publishedYear)}</span><span class="meta-sep">·</span><span class="tabular">${esc(b.pages)} pp</span></div>
+                <p class="card-text">${esc(b.description)}</p>
+                <div class="card-footer">
+                  <button type="button" class="btn btn-secondary btn-sm fav-book" data-id="${esc(b.id)}">${isSaved ? 'Saved' : 'Save'}</button>
+                  <button type="button" class="btn btn-primary btn-sm open-book" data-id="${esc(b.id)}">Read &amp; Rate</button>
+                </div>
+              </div>
+            </article>`;
+        }).join('');
+
+        grid.querySelectorAll('.fav-book').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            try {
+              const res = await request(`/api/favorites/books/${encodeURIComponent(btn.dataset.id)}`, { method: 'POST' });
+              if (res.saved) { savedSet.add(btn.dataset.id); btn.textContent = 'Saved'; toast('Book saved to favorites.'); }
+              else { savedSet.delete(btn.dataset.id); btn.textContent = 'Save'; toast('Removed from saved books.'); }
+            } catch (err) { toast(err.message); }
+          });
+        });
+        grid.querySelectorAll('.open-book, [data-open]').forEach(el => {
+          el.addEventListener('click', () => {
+            const id = el.dataset.id || el.dataset.open;
+            const b = books.find(x => String(x.id) === String(id));
+            if (b) openModal(b);
+          });
+        });
+      }
+
+      document.getElementById('b-search').addEventListener('input', load);
+      catEl.addEventListener('change', load);
+      document.getElementById('b-reset').addEventListener('click', () => { document.getElementById('b-search').value = ''; catEl.value = ''; load(); });
+      await load();
+    })();
+  </script>
+</body>
+</html>

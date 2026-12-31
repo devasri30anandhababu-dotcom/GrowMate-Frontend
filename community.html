@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Community Journal — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <div class="section-kicker">Shared Growing Notes</div>
+      <h1>Community Journal</h1>
+      <p>Share seasonal harvests, ask plant-care questions, exchange soil notes, and learn alongside neighbors cultivating balconies and beds.</p>
+    </div>
+  </section>
+
+  <main class="section" style="padding-top:36px;">
+    <div class="container">
+      <div class="card-grid-2" style="grid-template-columns:1.5fr 1fr;align-items:start;">
+        <div id="posts-feed" style="display:flex;flex-direction:column;gap:22px;"></div>
+        <aside class="card" style="padding:24px;">
+          <h2 style="font-size:1.7rem;margin-bottom:10px;">Share an update</h2>
+          <div id="post-msg"></div>
+          <div id="post-form-wrap"></div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request, uploadImage } = window.GrowMateAPI;
+      const { esc, safeUrl, mountHeader, mountFooter, toast, formatDate } = window.GrowMateUI;
+      const user = await mountHeader('community');
+      mountFooter();
+      if (!user) { window.location.href = '/login.html'; return; }
+
+      const wrap = document.getElementById('post-form-wrap');
+      if (user) {
+        wrap.innerHTML = `
+          <form id="new-post-form">
+            <div class="field"><label for="cp-type">Post Type</label>
+              <select class="select" id="cp-type">
+                <option value="EXPERIENCE">Growing Experience</option>
+                <option value="QUESTION">Question</option>
+                <option value="SHOWCASE">Garden Showcase</option>
+                <option value="TIP">Tip</option>
+              </select>
+            </div>
+            <div class="field"><label for="cp-title">Title</label><input class="input" id="cp-title" required placeholder="First harvest on the east balcony" /></div>
+            <div class="field"><label for="cp-content">Story or Question</label><textarea class="textarea" id="cp-content" required placeholder="Share soil mix, light, watering rhythm…"></textarea></div>
+            <div class="field"><label for="cp-image">Optional Photograph (JPG, PNG, WebP · max 5 MB)</label><input class="input" type="file" id="cp-image" accept="image/jpeg,image/png,image/webp" /></div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Publish Post</button>
+          </form>`;
+
+        document.getElementById('new-post-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const msg = document.getElementById('post-msg');
+          msg.innerHTML = '';
+          try {
+            let imageUrl = null;
+            const file = document.getElementById('cp-image').files[0];
+            if (file) {
+              const up = await uploadImage(file);
+              imageUrl = up.url;
+            }
+            await request('/api/community/posts', {
+              method: 'POST',
+              body: {
+                postType: document.getElementById('cp-type').value,
+                title: document.getElementById('cp-title').value.trim(),
+                content: document.getElementById('cp-content').value.trim(),
+                imageUrl
+              }
+            });
+            e.target.reset();
+            toast('Post published to Community Journal.');
+            load();
+          } catch (err) {
+            msg.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+          }
+        });
+      } else {
+        wrap.innerHTML = '<p style="color:var(--muted);font-size:0.9rem;">Sign in to publish updates, like posts, and reply to community discussions.</p><a href="/login.html" class="btn btn-primary btn-sm">Sign In</a>';
+      }
+
+      const feed = document.getElementById('posts-feed');
+      async function load() {
+        try {
+          const posts = await request('/api/community/posts');
+          if (!posts.length) {
+            feed.innerHTML = '<div class="empty-state"><h3>No posts yet</h3><p>Start the conversation with a note from your garden.</p></div>';
+            return;
+          }
+          feed.innerHTML = posts.map(post => `
+            <article class="card">
+              ${post.imageUrl ? `<div class="card-media" style="aspect-ratio:16/9;"><img src="${safeUrl(post.imageUrl)}" alt="${esc(post.title)}" loading="lazy" /></div>` : ''}
+              <div class="card-body">
+                <div class="meta-line">
+                  <span>${esc(post.authorName)}</span>
+                  ${post.authorRole === 'GARDENING_EXPERT' ? '<span class="meta-sep">·</span><span style="color:var(--botanical);font-weight:600;">Verified Expert</span>' : ''}
+                  <span class="meta-sep">·</span><span>${esc(post.postType.charAt(0) + post.postType.slice(1).toLowerCase())}</span>
+                  <span class="meta-sep">·</span><span>${esc(formatDate(post.createdAt))}</span>
+                </div>
+                <h2 style="font-size:1.7rem;">${esc(post.title)}</h2>
+                <p class="card-text" style="color:var(--ink);white-space:pre-line;">${esc(post.content)}</p>
+                <div class="card-footer">
+                  <div style="display:flex;gap:10px;align-items:center;">
+                    <button type="button" class="btn btn-secondary btn-sm like-btn" data-id="${esc(post.id)}">${post.likedByMe ? 'Liked' : 'Like'} (<span class="tabular">${post.likeCount || 0}</span>)</button>
+                    <button type="button" class="btn btn-secondary btn-sm report-btn" data-id="${esc(post.id)}">Report</button>
+                  </div>
+                  <span class="tabular" style="font-size:0.82rem;color:var(--muted);">${(post.comments || []).length} comment${(post.comments || []).length === 1 ? '' : 's'}</span>
+                </div>
+                <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
+                  ${(post.comments || []).map(c => `
+                    <div style="font-size:0.88rem;padding:8px 12px;background:var(--cream);border-radius:8px;">
+                      <div class="meta-line" style="margin-bottom:3px;"><strong>${esc(c.authorName)}</strong><span class="meta-sep">·</span><span>${esc(formatDate(c.createdAt))}</span></div>
+                      <div>${esc(c.content)}</div>
+                    </div>
+                  `).join('')}
+                  ${user ? `
+                    <form class="comment-form" data-id="${esc(post.id)}" style="display:flex;gap:8px;">
+                      <input class="input" style="flex:1;padding:8px 12px;" required placeholder="Write a comment or reply…" />
+                      <button class="btn btn-primary btn-sm" type="submit">Reply</button>
+                    </form>` : ''}
+                </div>
+              </div>
+            </article>
+          `).join('');
+
+          feed.querySelectorAll('.like-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              if (!user) { window.location.href = '/login.html'; return; }
+              await request(`/api/community/posts/${encodeURIComponent(btn.dataset.id)}/like`, { method: 'POST' });
+              load();
+            });
+          });
+
+          feed.querySelectorAll('.report-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              if (!user) { window.location.href = '/login.html'; return; }
+              await request('/api/reports', {
+                method: 'POST',
+                body: { targetType: 'POST', targetId: Number(btn.dataset.id), reason: 'Needs moderation review' }
+              });
+              toast('Report sent to administrators.');
+            });
+          });
+
+          feed.querySelectorAll('.comment-form').forEach(form => {
+            form.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const input = form.querySelector('input');
+              await request(`/api/community/posts/${encodeURIComponent(form.dataset.id)}/comments`, {
+                method: 'POST',
+                body: { content: input.value.trim() }
+              });
+              load();
+            });
+          });
+        } catch (err) {
+          feed.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      }
+      await load();
+    })();
+  </script>
+</body>
+</html>
