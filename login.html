@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="section">
+    <div class="container">
+      <div id="admin-setup-card" class="form-card" style="display:none;margin-bottom:28px;">
+        <div class="section-kicker">First-Run Setup</div>
+        <h2 style="font-size:2rem;margin-bottom:8px;">Claim Administrator Account</h2>
+        <p style="font-size:0.9rem;color:var(--muted);margin:0 0 20px;">No administrator password is configured yet. Create the initial admin account now to unlock approvals and moderation. This form locks permanently once claimed.</p>
+        <div id="setup-msg"></div>
+        <form id="setup-form">
+          <div class="field"><label for="s-name">Full Name</label><input class="input" id="s-name" required value="GrowMate Administrator" /></div>
+          <div class="field"><label for="s-email">Admin Email</label><input class="input" id="s-email" type="email" required placeholder="admin@yourgarden.local" /></div>
+          <div class="field"><label for="s-pass">Choose Password (min 10 chars)</label><input class="input" id="s-pass" type="password" required minlength="10" /></div>
+          <button class="btn btn-accent" type="submit" style="width:100%;">Create Administrator Account</button>
+        </form>
+      </div>
+
+      <div class="form-card">
+        <div class="section-kicker">Welcome Back</div>
+        <h1 style="font-size:2.4rem;margin-bottom:8px;">Sign in to GrowMate</h1>
+        <p style="font-size:0.92rem;color:var(--muted);margin:0 0 22px;">Access your personal garden, care reminders, partner inventory, or moderation console.</p>
+        <div id="login-msg"></div>
+        <form id="login-form">
+          <div class="field">
+            <label for="email">Email Address</label>
+            <input class="input" id="email" type="email" required autocomplete="email" placeholder="you@example.com" />
+          </div>
+          <div class="field">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <label for="password" style="margin:0;">Password</label>
+              <button type="button" id="forgot-open" style="background:none;border:none;color:var(--botanical);font-size:0.82rem;font-weight:600;cursor:pointer;padding:0;text-decoration:underline;">Forgot password?</button>
+            </div>
+            <input class="input" id="password" type="password" required autocomplete="current-password" placeholder="Enter your password" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;">Sign In</button>
+        </form>
+        <p style="text-align:center;font-size:0.88rem;color:var(--muted);margin:22px 0 0;">
+          New to GrowMate? <a href="/register.html" style="color:var(--forest);font-weight:600;text-decoration:underline;">Create an account</a>
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="forgot-modal" role="dialog" aria-modal="true">
+    <div class="modal-panel" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 style="font-size:1.6rem;">Reset Password</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="forgot-close">Close</button>
+      </div>
+      <p style="font-size:0.88rem;color:var(--muted);margin:0 0 14px;">Verify your account email and registered phone number to choose a new unique password.</p>
+      <div id="forgot-msg"></div>
+      <form id="forgot-form">
+        <div class="field"><label for="fp-email">Account Email</label><input class="input" id="fp-email" type="email" required placeholder="you@example.com" /></div>
+        <div class="field"><label for="fp-phone">Registered Phone Number</label><input class="input" id="fp-phone" required placeholder="9876543210" /></div>
+        <div class="field"><label for="fp-new">New Unique Password (min 8 chars)</label><input class="input" id="fp-new" type="password" minlength="8" required /></div>
+        <div class="field"><label for="fp-conf">Confirm New Password</label><input class="input" id="fp-conf" type="password" minlength="8" required /></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Reset Password</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="site-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, mountHeader, mountFooter, dashboardHrefFor } = window.GrowMateUI;
+      const user = await mountHeader('');
+      mountFooter();
+      if (user) {
+        window.location.href = dashboardHrefFor(user.role);
+        return;
+      }
+
+      try {
+        const status = await request('/api/auth/admin-status');
+        if (status.needsSetup) {
+          document.getElementById('admin-setup-card').style.display = 'block';
+        }
+      } catch {}
+
+      document.getElementById('setup-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const box = document.getElementById('setup-msg');
+        box.innerHTML = '';
+        try {
+          await request('/api/auth/setup-admin', {
+            method: 'POST',
+            body: {
+              fullName: document.getElementById('s-name').value.trim(),
+              email: document.getElementById('s-email').value.trim(),
+              password: document.getElementById('s-pass').value
+            }
+          });
+          box.innerHTML = '<div class="notice notice-success">Administrator account created. Please sign in below.</div>';
+          document.getElementById('email').value = document.getElementById('s-email').value.trim();
+          document.getElementById('setup-form').style.display = 'none';
+        } catch (err) {
+          box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const box = document.getElementById('login-msg');
+        box.innerHTML = '';
+        try {
+          const loggedIn = await request('/api/auth/login', {
+            method: 'POST',
+            body: {
+              email: document.getElementById('email').value.trim(),
+              password: document.getElementById('password').value
+            }
+          });
+          window.location.href = dashboardHrefFor(loggedIn.role);
+        } catch (err) {
+          box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+
+      const forgotModal = document.getElementById('forgot-modal');
+      document.getElementById('forgot-open').addEventListener('click', () => {
+        document.getElementById('forgot-msg').innerHTML = '';
+        forgotModal.classList.add('open');
+        window.GrowMateUI.enhancePasswordInputs(forgotModal);
+      });
+      document.getElementById('forgot-close').addEventListener('click', () => forgotModal.classList.remove('open'));
+      forgotModal.addEventListener('click', (e) => { if (e.target === forgotModal) forgotModal.classList.remove('open'); });
+      document.getElementById('forgot-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const box = document.getElementById('forgot-msg');
+        box.innerHTML = '';
+        const np = document.getElementById('fp-new').value;
+        const cp = document.getElementById('fp-conf').value;
+        if (np !== cp) {
+          box.innerHTML = '<div class="notice notice-error">New passwords do not match.</div>';
+          return;
+        }
+        try {
+          const res = await request('/api/auth/forgot-password', {
+            method: 'POST',
+            body: {
+              email: document.getElementById('fp-email').value.trim(),
+              phone: document.getElementById('fp-phone').value.trim(),
+              newPassword: np
+            }
+          });
+          box.innerHTML = `<div class="notice notice-success">${esc(res.message)}</div>`;
+          e.target.reset();
+        } catch (err) {
+          box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
