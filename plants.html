@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plant Explorer — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <div class="section-kicker">Botanical Directory</div>
+      <h1>Plant Explorer</h1>
+      <p>Search twenty-four curated vegetables, fruits, herbs, flowers, indoor foliage, ornamental trees, and medicinal botanicals with structured care guides.</p>
+    </div>
+  </section>
+
+  <main class="section" style="padding-top:36px;">
+    <div class="container">
+      <div class="toolbar">
+        <input type="search" id="p-search" class="input" placeholder="Search plant name or scientific name…" aria-label="Search plants" />
+        <select id="p-category" class="select" aria-label="Filter by category">
+          <option value="">All Categories</option>
+        </select>
+        <select id="p-difficulty" class="select" aria-label="Filter by difficulty">
+          <option value="">All Levels</option>
+          <option value="BEGINNER">Beginner</option>
+          <option value="INTERMEDIATE">Intermediate</option>
+          <option value="ADVANCED">Advanced</option>
+        </select>
+        <select id="p-season" class="select" aria-label="Filter by growing season">
+          <option value="">Any Season</option>
+          <option value="Year-round">Year-round</option>
+          <option value="Spring">Spring</option>
+          <option value="Summer">Summer</option>
+          <option value="Monsoon">Monsoon</option>
+          <option value="Autumn">Autumn</option>
+          <option value="Winter">Winter</option>
+        </select>
+        <button type="button" id="p-reset" class="btn btn-secondary btn-sm">Reset</button>
+      </div>
+
+      <div id="p-count" class="meta-line" style="margin-bottom:20px;"></div>
+      <div class="card-grid" id="plants-grid"></div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, plantMedia, mountHeader, mountFooter, toast } = window.GrowMateUI;
+      const user = await mountHeader('plants');
+      mountFooter();
+      if (!user) { window.location.href = '/login.html'; return; }
+
+      const catSel = document.getElementById('p-category');
+      const diffSel = document.getElementById('p-difficulty');
+      const seasonSel = document.getElementById('p-season');
+      const qInput = document.getElementById('p-search');
+      const grid = document.getElementById('plants-grid');
+      const countEl = document.getElementById('p-count');
+
+      const params = new URLSearchParams(window.location.search);
+      const cats = await request('/api/categories');
+      catSel.innerHTML = '<option value="">All Categories</option>' +
+        cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+      if (params.get('categoryId')) catSel.value = params.get('categoryId');
+
+      let favorites = new Set();
+      if (user) {
+        try {
+          const favs = await request('/api/favorites/plants');
+          favorites = new Set(favs.map(String));
+        } catch {}
+      }
+
+      async function load() {
+        grid.innerHTML = '<div class="empty-state"><p>Loading plants…</p></div>';
+        const qs = new URLSearchParams();
+        if (qInput.value.trim()) qs.set('q', qInput.value.trim());
+        if (catSel.value) qs.set('categoryId', catSel.value);
+        if (diffSel.value) qs.set('difficulty', diffSel.value);
+        if (seasonSel.value) qs.set('season', seasonSel.value);
+
+        try {
+          const plants = await request('/api/plants?' + qs.toString());
+          countEl.innerHTML = `<span class="tabular">${plants.length}</span> plant${plants.length === 1 ? '' : 's'} shown`;
+          if (!plants.length) {
+            grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><h3>No matching plants</h3><p>Try widening your search or clearing filters.</p></div>';
+            return;
+          }
+          grid.innerHTML = plants.map(p => {
+            const isFav = favorites.has(String(p.id));
+            return `
+              <article class="card">
+                <div class="card-media">${plantMedia(p)}</div>
+                <div class="card-body">
+                  <div class="meta-line">
+                    <span>${esc(p.categoryName)}</span>
+                    <span class="meta-sep">·</span>
+                    <span>${esc(p.difficulty.charAt(0) + p.difficulty.slice(1).toLowerCase())}</span>
+                    <span class="meta-sep">·</span>
+                    <span>${esc(p.growingSeason)}</span>
+                  </div>
+                  <h3 class="card-title">${esc(p.name)}</h3>
+                  <div class="card-scientific">${esc(p.scientificName)}</div>
+                  <p class="card-text">${esc(p.shortSummary)}</p>
+                  <div class="card-footer">
+                    <button type="button" class="btn btn-secondary btn-sm fav-btn" data-id="${esc(p.id)}">${isFav ? 'Saved' : 'Save'}</button>
+                    <a href="/plant-details.html?id=${encodeURIComponent(p.id)}" class="btn btn-primary btn-sm">Growing Guide</a>
+                  </div>
+                </div>
+              </article>`;
+          }).join('');
+
+          grid.querySelectorAll('.fav-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              if (!user) { window.location.href = '/login.html'; return; }
+              try {
+                const res = await request(`/api/favorites/plants/${encodeURIComponent(btn.dataset.id)}`, { method: 'POST' });
+                if (res.saved) { favorites.add(btn.dataset.id); btn.textContent = 'Saved'; toast('Saved to favorites.'); }
+                else { favorites.delete(btn.dataset.id); btn.textContent = 'Save'; toast('Removed from favorites.'); }
+              } catch (err) { toast(err.message); }
+            });
+          });
+        } catch (err) {
+          grid.innerHTML = `<div class="notice notice-error" style="grid-column:1/-1;">${esc(err.message)}</div>`;
+        }
+      }
+
+      let timer;
+      qInput.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 180); });
+      catSel.addEventListener('change', load);
+      diffSel.addEventListener('change', load);
+      seasonSel.addEventListener('change', load);
+      document.getElementById('p-reset').addEventListener('click', () => {
+        qInput.value = ''; catSel.value = ''; diffSel.value = ''; seasonSel.value = ''; load();
+      });
+      await load();
+    })();
+  </script>
+</body>
+</html>
