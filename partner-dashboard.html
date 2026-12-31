@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Partner Portal — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <div class="dash-shell" id="partner-root"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, mountHeader, toast } = window.GrowMateUI;
+      const user = await mountHeader('');
+      if (!user) { window.location.href = '/login.html'; return; }
+      if (!['NURSERY_OWNER', 'GARDENING_EXPERT', 'ADMIN'].includes(user.role)) {
+        document.getElementById('partner-root').innerHTML = '<main class="dash-main" style="grid-column:1/-1;"><div class="notice notice-error">This portal is reserved for Nursery Owners, Gardening Experts, and Administrators. <a href="/register.html" style="text-decoration:underline;">Apply as a partner</a>.</div></main>';
+        return;
+      }
+
+      const root = document.getElementById('partner-root');
+      const isNursery = user.role === 'NURSERY_OWNER' || user.role === 'ADMIN';
+      const isExpert = user.role === 'GARDENING_EXPERT' || user.role === 'ADMIN';
+      const plantsCatalog = await request('/api/plants');
+
+      async function renderNursery() {
+        const data = await request('/api/partner/nursery');
+        const profile = data.profile;
+        const inventory = data.inventory || [];
+        const enquiries = data.enquiries || [];
+        document.getElementById('partner-content').innerHTML = `
+          <div class="section-kicker">Nursery Partner</div>
+          <h1 style="font-size:2.3rem;margin-bottom:8px;">${profile ? esc(profile.nurseryName) : 'Nursery Management'}</h1>
+          ${profile ? `<p class="meta-line" style="margin-bottom:22px;"><span>Status: <strong>${esc(profile.status)}</strong></span><span class="meta-sep">·</span><span>${esc(profile.town)}, ${esc(profile.district)}</span></p>` : '<div class="notice notice-info">No nursery profile linked to this account yet.</div>'}
+          <div class="stat-grid">
+            <div class="stat-box"><div class="stat-label">Listed Plants</div><div class="stat-num tabular">${inventory.length}</div></div>
+            <div class="stat-box"><div class="stat-label">In Stock</div><div class="stat-num tabular">${inventory.filter(i => i.available && i.stockQuantity > 0).length}</div></div>
+            <div class="stat-box"><div class="stat-label">Out of Stock</div><div class="stat-num tabular">${inventory.filter(i => !i.available || i.stockQuantity <= 0).length}</div></div>
+            <div class="stat-box"><div class="stat-label">Enquiries</div><div class="stat-num tabular">${enquiries.length}</div></div>
+          </div>
+          ${profile ? `
+            <div class="card" style="padding:22px;margin-bottom:24px;">
+              <h2 style="font-size:1.5rem;margin-bottom:14px;">Add Inventory Item</h2>
+              <form id="inv-form" class="form-grid" style="grid-template-columns:2fr 1fr 1fr auto;align-items:end;">
+                <div class="field" style="margin:0;"><label>Plant Name</label><input class="input" id="inv-name" required /></div>
+                <div class="field" style="margin:0;"><label>Price (₹)</label><input class="input" id="inv-price" type="number" step="0.01" min="0" required /></div>
+                <div class="field" style="margin:0;"><label>Stock Qty</label><input class="input" id="inv-qty" type="number" min="0" required /></div>
+                <button type="submit" class="btn btn-primary">Add</button>
+              </form>
+            </div>
+            <div class="table-wrap" style="margin-bottom:24px;">
+              <table>
+                <thead><tr><th>Plant</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  ${inventory.map(i => `
+                    <tr>
+                      <td>${esc(i.plantName)}</td>
+                      <td class="mono">₹${Number(i.price).toFixed(2)}</td>
+                      <td class="tabular">${esc(i.stockQuantity)}</td>
+                      <td>${i.available && i.stockQuantity > 0 ? 'Available' : 'Unavailable'}</td>
+                      <td><button type="button" class="btn btn-secondary btn-sm toggle-inv" data-id="${esc(i.id)}">Toggle Stock</button></td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No plants listed yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+            <h2 style="font-size:1.5rem;margin-bottom:12px;">Customer Enquiries</h2>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Sender</th><th>Phone</th><th>Message</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                  ${enquiries.map(eq => `
+                    <tr>
+                      <td>${esc(eq.senderName)}</td>
+                      <td class="mono">${esc(eq.senderPhone)}</td>
+                      <td>${esc(eq.message)}</td>
+                      <td>${esc(eq.status)}</td>
+                      <td>${eq.status === 'OPEN' ? `<button type="button" class="btn btn-secondary btn-sm resp-enq" data-id="${esc(eq.id)}">Mark Responded</button>` : ''}</td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No customer enquiries yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+        `;
+        const invForm = document.getElementById('inv-form');
+        if (invForm) {
+          invForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await request('/api/partner/nursery/plants', {
+              method: 'POST',
+              body: {
+                plantName: document.getElementById('inv-name').value.trim(),
+                price: Number(document.getElementById('inv-price').value),
+                stockQuantity: Number(document.getElementById('inv-qty').value)
+              }
+            });
+            toast('Inventory item added.');
+            renderNursery();
+          });
+        }
+        document.querySelectorAll('.toggle-inv').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await request(`/api/partner/nursery/plants/${encodeURIComponent(btn.dataset.id)}/toggle`, { method: 'PATCH' });
+            renderNursery();
+          });
+        });
+        document.querySelectorAll('.resp-enq').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await request(`/api/partner/nursery/enquiries/${encodeURIComponent(btn.dataset.id)}`, { method: 'PATCH', body: { status: 'RESPONDED' } });
+            renderNursery();
+          });
+        });
+      }
+
+      async function renderExpert() {
+        const data = await request('/api/partner/expert');
+        const guides = data.guides || [];
+        document.getElementById('partner-content').innerHTML = `
+          <div class="section-kicker">Verified Expert Studio</div>
+          <h1 style="font-size:2.3rem;margin-bottom:16px;">Submit Ten-Step Growing Guides</h1>
+          <div class="card" style="padding:24px;margin-bottom:26px;">
+            <form id="guide-form">
+              <div class="form-grid">
+                <div class="field"><label>Plant</label>
+                  <select class="select" id="eg-plant">${plantsCatalog.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+                </div>
+                <div class="field"><label>Guide Title</label><input class="input" id="eg-title" required placeholder="Terrace Guide to…" /></div>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label>1. Before Planting</label><textarea class="textarea" id="eg-1" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>2. Seed / Sapling Prep</label><textarea class="textarea" id="eg-2" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>3. Soil Preparation</label><textarea class="textarea" id="eg-3" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>4. Planting Procedure</label><textarea class="textarea" id="eg-4" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>5. Watering</label><textarea class="textarea" id="eg-5" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>6. Sunlight</label><textarea class="textarea" id="eg-6" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>7. Fertilizer</label><textarea class="textarea" id="eg-7" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>8. Growth Stages</label><textarea class="textarea" id="eg-8" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>9. Pest Prevention</label><textarea class="textarea" id="eg-9" required style="min-height:68px;"></textarea></div>
+                <div class="field"><label>10. Harvesting / Maintenance</label><textarea class="textarea" id="eg-10" required style="min-height:68px;"></textarea></div>
+              </div>
+              <button type="submit" class="btn btn-primary">Submit Guide for Admin Review</button>
+            </form>
+          </div>
+          <h2 style="font-size:1.5rem;margin-bottom:12px;">Your Submitted Guides</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Title</th><th>Plant</th><th>Approval Status</th></tr></thead>
+              <tbody>
+                ${guides.map(g => `<tr><td>${esc(g.title)}</td><td>${esc(g.plantName)}</td><td>${esc(g.status)}</td></tr>`).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted);">No guides submitted yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        `;
+        document.getElementById('guide-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await request('/api/partner/expert/guides', {
+            method: 'POST',
+            body: {
+              plantId: Number(document.getElementById('eg-plant').value),
+              title: document.getElementById('eg-title').value.trim(),
+              beforePlanting: document.getElementById('eg-1').value.trim(),
+              seedSaplingPrep: document.getElementById('eg-2').value.trim(),
+              soilPreparation: document.getElementById('eg-3').value.trim(),
+              plantingProcedure: document.getElementById('eg-4').value.trim(),
+              wateringInstructions: document.getElementById('eg-5').value.trim(),
+              sunlightInstructions: document.getElementById('eg-6').value.trim(),
+              fertilizerInstructions: document.getElementById('eg-7').value.trim(),
+              growthStagesSummary: document.getElementById('eg-8').value.trim(),
+              pestPrevention: document.getElementById('eg-9').value.trim(),
+              harvestingMaintenance: document.getElementById('eg-10').value.trim()
+            }
+          });
+          toast('Guide submitted for administrator review.');
+          renderExpert();
+        });
+      }
+
+      root.innerHTML = `
+        <aside class="dash-sidebar">
+          <div class="dash-side-title">Partner Portal</div>
+          ${isNursery ? '<button type="button" class="dash-nav-btn active" id="tab-nursery">Nursery Inventory</button>' : ''}
+          ${isExpert ? `<button type="button" class="dash-nav-btn ${!isNursery ? 'active' : ''}" id="tab-expert">Expert Guides</button>` : ''}
+          <a href="/user-dashboard.html" class="dash-nav-btn">Gardener View</a>
+          <button type="button" id="p-logout" class="dash-nav-btn" style="margin-top:auto;">Sign Out</button>
+        </aside>
+        <main class="dash-main" id="partner-content"></main>
+      `;
+
+      const tn = document.getElementById('tab-nursery');
+      const te = document.getElementById('tab-expert');
+      if (tn) tn.addEventListener('click', () => { tn.classList.add('active'); te?.classList.remove('active'); renderNursery(); });
+      if (te) te.addEventListener('click', () => { te.classList.add('active'); tn?.classList.remove('active'); renderExpert(); });
+      document.getElementById('p-logout').addEventListener('click', async () => {
+        await request('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/index.html';
+      });
+      if (isNursery) await renderNursery();
+      else await renderExpert();
+    })();
+  </script>
+</body>
+</html>
