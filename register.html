@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="section">
+    <div class="container">
+      <div class="form-card" style="max-width:680px;">
+        <div class="section-kicker">Join GrowMate</div>
+        <h1 style="font-size:2.4rem;margin-bottom:8px;">Start your growing profile</h1>
+        <p style="font-size:0.92rem;color:var(--muted);margin:0 0 22px;">Register as a home gardener, apply as a nursery partner, or request verified gardening expert status.</p>
+
+        <div class="segmented-tabs" style="margin-bottom:22px;">
+          <button type="button" class="tab-btn active" data-tab="user">Gardener</button>
+          <button type="button" class="tab-btn" data-tab="nursery">Nursery Owner</button>
+          <button type="button" class="tab-btn" data-tab="expert">Gardening Expert</button>
+        </div>
+
+        <div id="reg-msg"></div>
+
+        <form id="form-user">
+          <div class="form-grid">
+            <div class="field"><label for="u-name">Full Name</label><input class="input" id="u-name" required /></div>
+            <div class="field"><label for="u-email">Email</label><input class="input" id="u-email" type="email" required /></div>
+            <div class="field"><label for="u-phone">Phone Number</label><input class="input" id="u-phone" required /></div>
+            <div class="field"><label for="u-district">District</label><input class="input" id="u-district" required /></div>
+            <div class="field"><label for="u-town">Town</label><input class="input" id="u-town" required /></div>
+            <div class="field"><label for="u-pincode">Pincode</label><input class="input" id="u-pincode" required /></div>
+            <div class="field"><label for="u-pass">Password (min 8 chars)</label><input class="input" id="u-pass" type="password" minlength="8" required /></div>
+            <div class="field"><label for="u-confirm">Confirm Password</label><input class="input" id="u-confirm" type="password" minlength="8" required /></div>
+          </div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">Create Gardener Account</button>
+        </form>
+
+        <form id="form-nursery" style="display:none;">
+          <p class="notice notice-info">Nursery registrations are reviewed by an administrator before becoming publicly listed.</p>
+          <div class="form-grid">
+            <div class="field"><label for="n-owner">Owner Name</label><input class="input" id="n-owner" required /></div>
+            <div class="field"><label for="n-name">Nursery Name</label><input class="input" id="n-name" required /></div>
+            <div class="field"><label for="n-email">Email</label><input class="input" id="n-email" type="email" required /></div>
+            <div class="field"><label for="n-phone">Phone Number</label><input class="input" id="n-phone" required /></div>
+            <div class="field"><label for="n-district">District</label><input class="input" id="n-district" required /></div>
+            <div class="field"><label for="n-town">Town</label><input class="input" id="n-town" required /></div>
+            <div class="field"><label for="n-pincode">Pincode</label><input class="input" id="n-pincode" required /></div>
+            <div class="field"><label for="n-pass">Password (min 8 chars)</label><input class="input" id="n-pass" type="password" minlength="8" required /></div>
+          </div>
+          <div class="field"><label for="n-address">Full Street Address</label><input class="input" id="n-address" required /></div>
+          <div class="field"><label for="n-desc">Nursery Description</label><textarea class="textarea" id="n-desc" required placeholder="Specialties, organic soil mixes, native saplings…"></textarea></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">Submit Nursery Application</button>
+        </form>
+
+        <form id="form-expert" style="display:none;">
+          <p class="notice notice-info">Verified experts can submit plant growing guides and care tips for administrator review.</p>
+          <div class="form-grid">
+            <div class="field"><label for="e-name">Full Name</label><input class="input" id="e-name" required /></div>
+            <div class="field"><label for="e-email">Email</label><input class="input" id="e-email" type="email" required /></div>
+            <div class="field"><label for="e-phone">Phone Number</label><input class="input" id="e-phone" required /></div>
+            <div class="field"><label for="e-exp">Years of Experience</label><input class="input" id="e-exp" type="number" min="1" value="5" required /></div>
+            <div class="field"><label for="e-areas">Areas of Expertise</label><input class="input" id="e-areas" required placeholder="Vegetables, Soil Health, Indoor Aroids" /></div>
+            <div class="field"><label for="e-pass">Password (min 8 chars)</label><input class="input" id="e-pass" type="password" minlength="8" required /></div>
+          </div>
+          <div class="field"><label for="e-qual">Qualification or Experience Details</label><input class="input" id="e-qual" required placeholder="Botany degree, nursery stewardship, community workshops…" /></div>
+          <div class="field"><label for="e-desc">About Your Approach</label><textarea class="textarea" id="e-desc" required></textarea></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">Submit Expert Application</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, mountHeader, mountFooter } = window.GrowMateUI;
+      await mountHeader('');
+      mountFooter();
+
+      const msg = document.getElementById('reg-msg');
+      const tabs = document.querySelectorAll('.tab-btn');
+      tabs.forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabs.forEach(t => t.classList.remove('active'));
+          btn.classList.add('active');
+          const key = btn.dataset.tab;
+          document.getElementById('form-user').style.display = key === 'user' ? 'block' : 'none';
+          document.getElementById('form-nursery').style.display = key === 'nursery' ? 'block' : 'none';
+          document.getElementById('form-expert').style.display = key === 'expert' ? 'block' : 'none';
+          msg.innerHTML = '';
+        });
+      });
+
+      document.getElementById('form-user').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        msg.innerHTML = '';
+        try {
+          await request('/api/auth/register', {
+            method: 'POST',
+            body: {
+              fullName: document.getElementById('u-name').value.trim(),
+              email: document.getElementById('u-email').value.trim(),
+              phone: document.getElementById('u-phone').value.trim(),
+              district: document.getElementById('u-district').value.trim(),
+              town: document.getElementById('u-town').value.trim(),
+              pincode: document.getElementById('u-pincode').value.trim(),
+              password: document.getElementById('u-pass').value,
+              confirmPassword: document.getElementById('u-confirm').value
+            }
+          });
+          msg.innerHTML = '<div class="notice notice-success">Account created. <a href="/login.html" style="font-weight:600;text-decoration:underline;">Sign in now</a>.</div>';
+          e.target.reset();
+        } catch (err) {
+          msg.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+
+      document.getElementById('form-nursery').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        msg.innerHTML = '';
+        try {
+          await request('/api/auth/register-nursery', {
+            method: 'POST',
+            body: {
+              ownerName: document.getElementById('n-owner').value.trim(),
+              nurseryName: document.getElementById('n-name').value.trim(),
+              email: document.getElementById('n-email').value.trim(),
+              phone: document.getElementById('n-phone').value.trim(),
+              district: document.getElementById('n-district').value.trim(),
+              town: document.getElementById('n-town').value.trim(),
+              pincode: document.getElementById('n-pincode').value.trim(),
+              password: document.getElementById('n-pass').value,
+              address: document.getElementById('n-address').value.trim(),
+              description: document.getElementById('n-desc').value.trim()
+            }
+          });
+          msg.innerHTML = '<div class="notice notice-success">Nursery application submitted for admin review. You can sign in to track approval status.</div>';
+          e.target.reset();
+        } catch (err) {
+          msg.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+
+      document.getElementById('form-expert').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        msg.innerHTML = '';
+        try {
+          await request('/api/auth/register-expert', {
+            method: 'POST',
+            body: {
+              fullName: document.getElementById('e-name').value.trim(),
+              email: document.getElementById('e-email').value.trim(),
+              phone: document.getElementById('e-phone').value.trim(),
+              yearsExperience: Number(document.getElementById('e-exp').value),
+              expertiseAreas: document.getElementById('e-areas').value.trim(),
+              qualificationDetails: document.getElementById('e-qual').value.trim(),
+              description: document.getElementById('e-desc').value.trim(),
+              password: document.getElementById('e-pass').value
+            }
+          });
+          msg.innerHTML = '<div class="notice notice-success">Expert application submitted for admin verification.</div>';
+          e.target.reset();
+        } catch (err) {
+          msg.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
