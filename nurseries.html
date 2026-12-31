@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nursery Directory — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <div class="section-kicker">Local Discovery</div>
+      <h1>Nursery Directory</h1>
+      <p>Search by district, town, pincode, or plant availability. Listings marked as Demonstration Listing are sample records included for testing and do not represent verified live businesses.</p>
+    </div>
+  </section>
+
+  <main class="section" style="padding-top:36px;">
+    <div class="container">
+      <div class="toolbar">
+        <input type="search" id="n-search" class="input" placeholder="Search district, town, pincode, or nursery name…" />
+        <input type="search" id="n-plant" class="input" placeholder="Filter by plant in stock (e.g. Lavender, Tomato)…" />
+        <button type="button" id="n-reset" class="btn btn-secondary btn-sm">Reset</button>
+      </div>
+      <div id="nurseries-list" style="display:flex;flex-direction:column;gap:22px;"></div>
+
+      <section id="suggest" style="margin-top:64px;">
+        <div class="card" style="padding:32px;max-width:740px;">
+          <div class="section-kicker">Community Contribution</div>
+          <h2 style="font-size:2rem;margin-bottom:8px;">Suggest a neighborhood nursery</h2>
+          <p style="font-size:0.9rem;color:var(--muted);margin:0 0 20px;">Know a helpful local grower? Submit their details for administrator review before public listing.</p>
+          <div id="suggest-msg"></div>
+          <form id="suggest-form">
+            <div class="form-grid">
+              <div class="field"><label for="sg-name">Nursery Name</label><input class="input" id="sg-name" required /></div>
+              <div class="field"><label for="sg-phone">Contact Phone</label><input class="input" id="sg-phone" required /></div>
+              <div class="field"><label for="sg-district">District</label><input class="input" id="sg-district" required /></div>
+              <div class="field"><label for="sg-town">Town</label><input class="input" id="sg-town" required /></div>
+              <div class="field"><label for="sg-pin">Pincode</label><input class="input" id="sg-pin" required /></div>
+              <div class="field"><label for="sg-address">Street Address</label><input class="input" id="sg-address" required /></div>
+            </div>
+            <div class="field"><label for="sg-desc">Notes (specialties, hours)</label><textarea class="textarea" id="sg-desc" style="min-height:80px;"></textarea></div>
+            <button type="submit" class="btn btn-primary">Submit Suggestion</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="enq-modal" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 style="font-size:1.6rem;" id="enq-title">Enquiry</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="enq-close">Close</button>
+      </div>
+      <form id="enq-form">
+        <input type="hidden" id="enq-nid" />
+        <div class="field"><label for="enq-name">Your Name</label><input class="input" id="enq-name" required /></div>
+        <div class="field"><label for="enq-phone">Your Phone</label><input class="input" id="enq-phone" required /></div>
+        <div class="field"><label for="enq-msg">Message / Plant Needed</label><textarea class="textarea" id="enq-msg" required></textarea></div>
+        <button type="submit" class="btn btn-primary">Send Enquiry</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="rev-modal" role="dialog" aria-modal="true">
+    <div class="modal-panel" style="max-width:560px;max-height:86vh;overflow-y:auto;">
+      <div class="modal-head">
+        <div>
+          <h3 style="font-size:1.6rem;" id="rev-title">Ratings &amp; Comments</h3>
+          <div id="rev-avg" class="mono" style="font-size:0.86rem;color:var(--forest);margin-top:2px;"></div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="rev-close">Close</button>
+      </div>
+      <div id="rev-msg"></div>
+      <form id="rev-form" style="margin-bottom:20px;">
+        <input type="hidden" id="rev-nid" />
+        <div class="field">
+          <label for="rev-rating">Your Rating</label>
+          <select id="rev-rating" class="select" required>
+            <option value="5">★★★★★ — Excellent (5/5)</option>
+            <option value="4">★★★★☆ — Very Good (4/5)</option>
+            <option value="3">★★★☆☆ — Good (3/5)</option>
+            <option value="2">★★☆☆☆ — Fair (2/5)</option>
+            <option value="1">★☆☆☆☆ — Needs Improvement (1/5)</option>
+          </select>
+        </div>
+        <div class="field"><label for="rev-comment">Comment (e.g. Nalla iruku, healthy plants!)</label><textarea class="textarea" id="rev-comment" style="min-height:76px;" required></textarea></div>
+        <button type="submit" class="btn btn-primary btn-sm">Submit Rating &amp; Comment</button>
+      </form>
+      <div id="rev-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <div id="site-footer"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, mountHeader, mountFooter, toast } = window.GrowMateUI;
+      const user = await mountHeader('nurseries');
+      mountFooter();
+      if (!user) { window.location.href = '/login.html'; return; }
+
+      const listEl = document.getElementById('nurseries-list');
+      const qEl = document.getElementById('n-search');
+      const pEl = document.getElementById('n-plant');
+
+      async function load() {
+        listEl.innerHTML = '<div class="empty-state"><p>Loading nurseries…</p></div>';
+        try {
+          const qs = new URLSearchParams();
+          if (qEl.value.trim()) qs.set('q', qEl.value.trim());
+          if (pEl.value.trim()) qs.set('plant', pEl.value.trim());
+          const nurseries = await request('/api/nurseries?' + qs.toString());
+          if (!nurseries.length) {
+            listEl.innerHTML = '<div class="empty-state"><h3>No matching nurseries</h3><p>Try searching another district or pincode.</p></div>';
+            return;
+          }
+          listEl.innerHTML = nurseries.map(n => `
+            <article class="card">
+              <div class="card-body">
+                <div class="meta-line">
+                  <span>${esc(n.town)}, ${esc(n.district)}</span><span class="meta-sep">·</span>
+                  <span class="mono">${esc(n.pincode)}</span><span class="meta-sep">·</span>
+                  <span>${esc(n.openingHours || 'Hours on enquiry')}</span>
+                  ${n.demoData ? '<span class="meta-sep">·</span><span>Demonstration Listing</span>' : ''}
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+                  <div>
+                    <h2 style="font-size:1.85rem;">${esc(n.nurseryName)}</h2>
+                    <p style="font-size:0.9rem;color:var(--muted);margin:6px 0 0;">${esc(n.address)}</p>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <span class="mono" style="font-size:0.88rem;color:var(--forest);">${esc(n.phone)}</span>
+                    <button type="button" class="btn btn-secondary btn-sm rev-btn" data-id="${esc(n.id)}" data-name="${esc(n.nurseryName)}">Rate &amp; Comment</button>
+                    <button type="button" class="btn btn-primary btn-sm enq-btn" data-id="${esc(n.id)}" data-name="${esc(n.nurseryName)}">Send Enquiry</button>
+                  </div>
+                </div>
+                <p class="card-text">${esc(n.description)}</p>
+                ${(n.plants && n.plants.length) ? `
+                  <div class="table-wrap" style="margin-top:14px;">
+                    <table>
+                      <thead><tr><th>Plant</th><th>Price</th><th>Stock</th><th>Availability</th></tr></thead>
+                      <tbody>
+                        ${n.plants.map(pl => `
+                          <tr>
+                            <td>${esc(pl.plantName)}</td>
+                            <td class="mono">₹${Number(pl.price).toFixed(2)}</td>
+                            <td class="tabular">${esc(pl.stockQuantity)}</td>
+                            <td>${pl.available && pl.stockQuantity > 0 ? 'In Stock' : 'Out of Stock'}</td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>` : ''}
+              </div>
+            </article>
+          `).join('');
+
+          listEl.querySelectorAll('.enq-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              document.getElementById('enq-nid').value = btn.dataset.id;
+              document.getElementById('enq-title').textContent = 'Enquiry — ' + btn.dataset.name;
+              if (user) {
+                document.getElementById('enq-name').value = user.fullName;
+                document.getElementById('enq-phone').value = user.phone;
+              }
+              document.getElementById('enq-modal').classList.add('open');
+            });
+          });
+
+          listEl.querySelectorAll('.rev-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              document.getElementById('rev-nid').value = btn.dataset.id;
+              document.getElementById('rev-title').textContent = 'Rate & Comment — ' + btn.dataset.name;
+              document.getElementById('rev-msg').innerHTML = '';
+              document.getElementById('rev-modal').classList.add('open');
+              loadNurseryReviews(btn.dataset.id);
+            });
+          });
+        } catch (err) {
+          listEl.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      }
+
+      function stars(n) {
+        const k = Math.max(1, Math.min(5, Number(n) || 5));
+        return '★'.repeat(k) + '☆'.repeat(5 - k);
+      }
+
+      async function loadNurseryReviews(nid) {
+        const list = document.getElementById('rev-list');
+        const avg = document.getElementById('rev-avg');
+        list.innerHTML = '<p style="color:var(--muted);font-size:0.88rem;">Loading comments…</p>';
+        try {
+          const data = await request(`/api/nurseries/${encodeURIComponent(nid)}/reviews`);
+          avg.textContent = data.count ? `★ ${data.averageRating} / 5 (${data.count} rating${data.count === 1 ? '' : 's'})` : 'No ratings yet';
+          list.innerHTML = data.reviews.length ? data.reviews.map(r => `
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--cream);">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong style="font-size:0.88rem;">${esc(r.authorName)}</strong>
+                <span style="color:var(--terracotta);font-size:0.9rem;">${stars(r.rating)}</span>
+              </div>
+              <p style="margin:4px 0 0;font-size:0.88rem;color:var(--ink);">${esc(r.comment)}</p>
+            </div>
+          `).join('') : '<p style="color:var(--muted);font-size:0.88rem;">Be the first to rate and comment on this nursery.</p>';
+        } catch (err) {
+          list.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      }
+
+      document.getElementById('rev-close').addEventListener('click', () => document.getElementById('rev-modal').classList.remove('open'));
+      document.getElementById('rev-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const box = document.getElementById('rev-msg');
+        const nid = document.getElementById('rev-nid').value;
+        box.innerHTML = '';
+        try {
+          await request(`/api/nurseries/${encodeURIComponent(nid)}/reviews`, {
+            method: 'POST',
+            body: {
+              rating: Number(document.getElementById('rev-rating').value),
+              comment: document.getElementById('rev-comment').value.trim()
+            }
+          });
+          box.innerHTML = '<div class="notice notice-success">Thank you! Your rating and comment have been saved.</div>';
+          e.target.reset();
+          loadNurseryReviews(nid);
+          toast('Nursery review saved.');
+        } catch (err) {
+          box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+
+      document.getElementById('enq-close').addEventListener('click', () => document.getElementById('enq-modal').classList.remove('open'));
+      document.getElementById('enq-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await request(`/api/nurseries/${encodeURIComponent(document.getElementById('enq-nid').value)}/enquiries`, {
+            method: 'POST',
+            body: {
+              senderName: document.getElementById('enq-name').value.trim(),
+              senderPhone: document.getElementById('enq-phone').value.trim(),
+              message: document.getElementById('enq-msg').value.trim()
+            }
+          });
+          document.getElementById('enq-modal').classList.remove('open');
+          e.target.reset();
+          toast('Enquiry sent to the nursery.');
+        } catch (err) { toast(err.message); }
+      });
+
+      document.getElementById('suggest-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const box = document.getElementById('suggest-msg');
+        box.innerHTML = '';
+        try {
+          await request('/api/nurseries/suggestions', {
+            method: 'POST',
+            body: {
+              nurseryName: document.getElementById('sg-name').value.trim(),
+              phone: document.getElementById('sg-phone').value.trim(),
+              district: document.getElementById('sg-district').value.trim(),
+              town: document.getElementById('sg-town').value.trim(),
+              pincode: document.getElementById('sg-pin').value.trim(),
+              address: document.getElementById('sg-address').value.trim(),
+              description: document.getElementById('sg-desc').value.trim()
+            }
+          });
+          box.innerHTML = '<div class="notice notice-success">Thank you. Your suggestion is queued for admin review.</div>';
+          e.target.reset();
+        } catch (err) {
+          box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+        }
+      });
+
+      let t;
+      qEl.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 180); });
+      pEl.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 180); });
+      document.getElementById('n-reset').addEventListener('click', () => { qEl.value = ''; pEl.value = ''; load(); });
+      await load();
+    })();
+  </script>
+</body>
+</html>
