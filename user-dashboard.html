@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gardener Dashboard — GrowMate</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+  <div class="dash-shell" id="dash-root">
+    <main class="dash-main" style="grid-column:1/-1;"><div class="empty-state"><p>Loading your dashboard…</p></div></main>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>
+    (async function () {
+      const { request } = window.GrowMateAPI;
+      const { esc, mountHeader, toast, formatDate, getTheme, setTheme, enhancePasswordInputs } = window.GrowMateUI;
+      let user = await mountHeader('');
+      if (!user) { window.location.href = '/login.html'; return; }
+
+      const root = document.getElementById('dash-root');
+
+      async function safeGet(url, fallback) {
+        try { return await request(url); } catch { return fallback; }
+      }
+
+      const [garden, notifications, posts, favPlantIds, favBookIds, plants, books] = await Promise.all([
+        safeGet('/api/garden', { plants: [], reminders: [] }),
+        safeGet('/api/notifications', []),
+        safeGet('/api/community/posts', []),
+        safeGet('/api/favorites/plants', []),
+        safeGet('/api/favorites/books', []),
+        safeGet('/api/plants', []),
+        safeGet('/api/books', [])
+      ]);
+
+      const favPlantSet = new Set((favPlantIds || []).map(String));
+      const favBookSet = new Set((favBookIds || []).map(String));
+      const favPlants = (plants || []).filter(p => favPlantSet.has(String(p.id)));
+      const favBooks = (books || []).filter(b => favBookSet.has(String(b.id)));
+      const upcoming = (garden.reminders || []).filter(r => !r.completed);
+
+      root.innerHTML = `
+        <aside class="dash-sidebar">
+          <div class="dash-side-title">Gardener Dashboard</div>
+          <button type="button" class="dash-nav-btn active" data-sec="overview">Overview</button>
+          <a href="/plants.html" class="dash-nav-btn">1. Plants</a>
+          <a href="/nurseries.html" class="dash-nav-btn">2. Nurseries</a>
+          <a href="/books.html" class="dash-nav-btn">3. Books</a>
+          <a href="/community.html" class="dash-nav-btn">4. Community</a>
+          <a href="/my-garden.html" class="dash-nav-btn">5. My Garden</a>
+          ${user.role === 'ADMIN' ? '<a href="/admin-dashboard.html" class="dash-nav-btn">Admin Console</a>' : ''}
+          ${user.role === 'NURSERY_OWNER' ? '<a href="/partner-dashboard.html" class="dash-nav-btn">Nursery Portal</a>' : ''}
+          <button type="button" class="dash-nav-btn" data-sec="settings" style="margin-top:auto;">Profile &amp; Settings</button>
+        </aside>
+        <main class="dash-main" id="dash-main"></main>
+      `;
+
+      const main = document.getElementById('dash-main');
+
+      function renderOverview() {
+        main.innerHTML = `
+          <div class="section-kicker">${esc(user.town)}, ${esc(user.district)} · ${esc(user.role)}</div>
+          <h1 style="font-size:2.4rem;margin-bottom:20px;">Welcome, ${esc(user.fullName)}</h1>
+
+          <div class="stat-grid">
+            <div class="stat-box"><div class="stat-label">Plants Tracked</div><div class="stat-num tabular">${(garden.plants || []).length}</div></div>
+            <div class="stat-box"><div class="stat-label">Upcoming Reminders</div><div class="stat-num tabular">${upcoming.length}</div></div>
+            <div class="stat-box"><div class="stat-label">Saved Favorites</div><div class="stat-num tabular">${favPlants.length + favBooks.length}</div></div>
+            <div class="stat-box"><div class="stat-label">Notifications</div><div class="stat-num tabular">${(notifications || []).length}</div></div>
+          </div>
+
+          <section style="margin-bottom:28px;">
+            <h2 style="font-size:1.6rem;margin-bottom:14px;">Your 5 Gardening Sections</h2>
+            <div class="card-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
+              <a href="/plants.html" class="card" style="padding:18px;">
+                <div class="section-kicker">Section 01</div>
+                <h3 style="font-size:1.35rem;margin-bottom:4px;">Plants</h3>
+                <p style="font-size:0.84rem;color:var(--muted);margin:0;">Browse, filter &amp; save 24 plants with care guides.</p>
+              </a>
+              <a href="/nurseries.html" class="card" style="padding:18px;">
+                <div class="section-kicker">Section 02</div>
+                <h3 style="font-size:1.35rem;margin-bottom:4px;">Nurseries</h3>
+                <p style="font-size:0.84rem;color:var(--muted);margin:0;">View stock, send enquiry, rate &amp; comment.</p>
+              </a>
+              <a href="/books.html" class="card" style="padding:18px;">
+                <div class="section-kicker">Section 03</div>
+                <h3 style="font-size:1.35rem;margin-bottom:4px;">Books</h3>
+                <p style="font-size:0.84rem;color:var(--muted);margin:0;">Read summaries, save favorites &amp; rate books.</p>
+              </a>
+              <a href="/community.html" class="card" style="padding:18px;">
+                <div class="section-kicker">Section 04</div>
+                <h3 style="font-size:1.35rem;margin-bottom:4px;">Community</h3>
+                <p style="font-size:0.84rem;color:var(--muted);margin:0;">Share updates &amp; reply to comments.</p>
+              </a>
+              <a href="/my-garden.html" class="card" style="padding:18px;">
+                <div class="section-kicker">Section 05</div>
+                <h3 style="font-size:1.35rem;margin-bottom:4px;">My Garden</h3>
+                <p style="font-size:0.84rem;color:var(--muted);margin:0;">Add your plants &amp; track watering reminders.</p>
+              </a>
+            </div>
+          </section>
+
+          <div class="card-grid-2" style="align-items:start;">
+            <section class="card" style="padding:22px;">
+              <h2 style="font-size:1.6rem;margin-bottom:14px;">Upcoming Care Reminders</h2>
+              ${upcoming.length ? upcoming.slice(0, 5).map(r => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
+                  <div>
+                    <div style="font-weight:600;font-size:0.9rem;">${esc(r.title)}</div>
+                    <div class="meta-line"><span>${esc(r.reminderType)}</span><span class="meta-sep">·</span><span class="mono">${esc(r.nextDueDate)}</span></div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm mark-done" data-id="${esc(r.id)}">Done</button>
+                </div>
+              `).join('') : '<p style="color:var(--muted);font-size:0.9rem;">All care reminders are caught up. <a href="/my-garden.html" style="text-decoration:underline;color:var(--forest);">Add one in My Garden</a>.</p>'}
+            </section>
+
+            <section class="card" style="padding:22px;">
+              <h2 style="font-size:1.6rem;margin-bottom:14px;">Recent Notifications</h2>
+              ${(notifications || []).length ? notifications.slice(0, 5).map(n => `
+                <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                  <div style="font-weight:600;font-size:0.9rem;">${esc(n.title)}</div>
+                  <div style="font-size:0.84rem;color:var(--muted);">${esc(n.message)}</div>
+                  <div style="font-size:0.78rem;color:var(--olive);margin-top:2px;">${esc(formatDate(n.createdAt))}</div>
+                </div>
+              `).join('') : '<p style="color:var(--muted);font-size:0.9rem;">No notifications yet. Care reminders and updates will appear here.</p>'}
+            </section>
+          </div>
+        `;
+
+        main.querySelectorAll('.mark-done').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await request(`/api/garden/reminders/${encodeURIComponent(btn.dataset.id)}/complete`, { method: 'PATCH' });
+            toast('Reminder marked complete.');
+            location.reload();
+          });
+        });
+      }
+
+      function renderSettings() {
+        const currentTheme = getTheme();
+        main.innerHTML = `
+          <div class="section-kicker">Account &amp; Preferences</div>
+          <h1 style="font-size:2.3rem;margin-bottom:22px;">Profile &amp; Settings</h1>
+
+          <!-- Appearance, Share & Session -->
+          <div class="card-grid-2" style="margin-bottom:24px;align-items:stretch;">
+            <section class="card" style="padding:22px;">
+              <h2 style="font-size:1.45rem;margin-bottom:8px;">Appearance</h2>
+              <p style="font-size:0.88rem;color:var(--muted);margin:0 0 14px;">Switch between calm daylight Cream theme and cozy Dark theme.</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn ${currentTheme === 'light' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="theme-light">Light Theme</button>
+                <button type="button" class="btn ${currentTheme === 'dark' ? 'btn-primary' : 'btn-secondary'} btn-sm" id="theme-dark">Dark Theme</button>
+              </div>
+            </section>
+
+            <section class="card" style="padding:22px;">
+              <h2 style="font-size:1.45rem;margin-bottom:8px;">Share GrowMate</h2>
+              <p style="font-size:0.88rem;color:var(--muted);margin:0 0 14px;">Invite friends or family to explore GrowMate with you.</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="share-copy">Copy Website Link</button>
+                <button type="button" class="btn btn-danger btn-sm" id="settings-logout">Sign Out</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- Saved Favorites -->
+          <section class="card" style="padding:24px;margin-bottom:24px;">
+            <h2 style="font-size:1.6rem;margin-bottom:14px;">Saved Favorites (${favPlants.length + favBooks.length})</h2>
+            <h3 style="font-size:1.15rem;margin:0 0 10px;color:var(--muted);">Saved Plants (${favPlants.length})</h3>
+            ${favPlants.length ? `<div class="card-grid" style="margin-bottom:20px;">${favPlants.map(p => `
+              <article class="card" style="padding:14px;">
+                <div style="font-weight:600;margin-bottom:4px;">${esc(p.name)}</div>
+                <div class="meta-line" style="margin-bottom:10px;"><span>${esc(p.categoryName)}</span><span class="meta-sep">·</span><span>${esc(p.growingSeason)}</span></div>
+                <div style="display:flex;gap:8px;">
+                  <a href="/plant-details.html?id=${encodeURIComponent(p.id)}" class="btn btn-secondary btn-sm">Open</a>
+                  <button type="button" class="btn btn-secondary btn-sm rm-plant" data-id="${esc(p.id)}">Remove</button>
+                </div>
+              </article>
+            `).join('')}</div>` : '<p style="color:var(--muted);font-size:0.88rem;margin:0 0 16px;">No saved plants yet.</p>'}
+
+            <h3 style="font-size:1.15rem;margin:0 0 10px;color:var(--muted);">Saved Books (${favBooks.length})</h3>
+            ${favBooks.length ? `<div class="card-grid">${favBooks.map(b => `
+              <article class="card" style="padding:14px;">
+                <div style="font-weight:600;margin-bottom:4px;">${esc(b.title)}</div>
+                <div class="meta-line" style="margin-bottom:10px;"><span>${esc(b.author)}</span></div>
+                <div style="display:flex;gap:8px;">
+                  <a href="/books.html" class="btn btn-secondary btn-sm">Read &amp; Rate</a>
+                  <button type="button" class="btn btn-secondary btn-sm rm-book" data-id="${esc(b.id)}">Remove</button>
+                </div>
+              </article>
+            `).join('')}</div>` : '<p style="color:var(--muted);font-size:0.88rem;margin:0;">No saved books yet.</p>'}
+          </section>
+
+          <!-- Account Details & Password -->
+          <div class="card-grid-2" style="align-items:start;">
+            <section class="card" style="padding:26px;">
+              <h2 style="font-size:1.6rem;margin-bottom:14px;">Account Details</h2>
+              <div id="prof-msg"></div>
+              <form id="prof-form">
+                <div class="field"><label for="s-name">Full Name</label><input class="input" id="s-name" value="${esc(user.fullName)}" required /></div>
+                <div class="field"><label for="s-email">Email (read-only)</label><input class="input" id="s-email" value="${esc(user.email)}" disabled /></div>
+                <div class="field"><label for="s-phone">Phone Number</label><input class="input" id="s-phone" value="${esc(user.phone)}" required /></div>
+                <div class="form-grid">
+                  <div class="field"><label for="s-district">District</label><input class="input" id="s-district" value="${esc(user.district)}" required /></div>
+                  <div class="field"><label for="s-town">Town</label><input class="input" id="s-town" value="${esc(user.town)}" required /></div>
+                </div>
+                <div class="field"><label for="s-pin">Pincode</label><input class="input" id="s-pin" value="${esc(user.pincode)}" required /></div>
+                <div class="field"><label for="s-bio">Short Bio</label><textarea class="textarea" id="s-bio" style="min-height:80px;" placeholder="Share your gardening space and favorite plants…"></textarea></div>
+                <button type="submit" class="btn btn-primary">Save Settings</button>
+              </form>
+            </section>
+
+            <section class="card" style="padding:26px;">
+              <h2 style="font-size:1.6rem;margin-bottom:14px;">Change Password</h2>
+              <p style="font-size:0.84rem;color:var(--muted);margin:0 0 12px;">Must be unique across all GrowMate accounts (min 8 chars).</p>
+              <div id="pw-msg"></div>
+              <form id="pw-form">
+                <div class="field"><label for="p-curr">Current Password</label><input class="input" type="password" id="p-curr" required /></div>
+                <div class="field"><label for="p-new">New Unique Password</label><input class="input" type="password" id="p-new" minlength="8" required /></div>
+                <div class="field"><label for="p-conf">Confirm New Password</label><input class="input" type="password" id="p-conf" minlength="8" required /></div>
+                <button type="submit" class="btn btn-secondary">Update Password</button>
+              </form>
+            </section>
+          </div>
+        `;
+
+        enhancePasswordInputs(main);
+
+        document.getElementById('theme-light').addEventListener('click', () => { setTheme('light'); renderSettings(); toast('Switched to Light Theme.'); });
+        document.getElementById('theme-dark').addEventListener('click', () => { setTheme('dark'); renderSettings(); toast('Switched to Dark Theme.'); });
+        document.getElementById('share-copy').addEventListener('click', async () => {
+          const url = window.location.origin + '/';
+          try { await navigator.clipboard.writeText(url); toast('Website link copied: ' + url); }
+          catch { prompt('Copy this GrowMate link:', url); }
+        });
+        document.getElementById('settings-logout').addEventListener('click', doLogout);
+
+        main.querySelectorAll('.rm-plant').forEach(b => b.addEventListener('click', async () => {
+          await request(`/api/favorites/plants/${encodeURIComponent(b.dataset.id)}`, { method: 'POST' });
+          toast('Removed from saved plants.');
+          location.reload();
+        }));
+        main.querySelectorAll('.rm-book').forEach(b => b.addEventListener('click', async () => {
+          await request(`/api/favorites/books/${encodeURIComponent(b.dataset.id)}`, { method: 'POST' });
+          toast('Removed from saved books.');
+          location.reload();
+        }));
+
+        document.getElementById('prof-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const box = document.getElementById('prof-msg');
+          box.innerHTML = '';
+          try {
+            const payload = {
+              fullName: document.getElementById('s-name').value.trim(),
+              phone: document.getElementById('s-phone').value.trim(),
+              district: document.getElementById('s-district').value.trim(),
+              town: document.getElementById('s-town').value.trim(),
+              pincode: document.getElementById('s-pin').value.trim(),
+              bio: document.getElementById('s-bio').value.trim()
+            };
+            await request('/api/auth/profile', { method: 'PUT', body: payload });
+            user = Object.assign({}, user, payload);
+            box.innerHTML = '<div class="notice notice-success">Profile settings saved successfully.</div>';
+            toast('Settings saved.');
+          } catch (err) {
+            box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+          }
+        });
+
+        document.getElementById('pw-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const box = document.getElementById('pw-msg');
+          box.innerHTML = '';
+          const np = document.getElementById('p-new').value;
+          const cp = document.getElementById('p-conf').value;
+          if (np !== cp) {
+            box.innerHTML = '<div class="notice notice-error">New passwords do not match.</div>';
+            return;
+          }
+          try {
+            await request('/api/auth/password', {
+              method: 'PUT',
+              body: { currentPassword: document.getElementById('p-curr').value, newPassword: np }
+            });
+            box.innerHTML = '<div class="notice notice-success">Password updated successfully.</div>';
+            e.target.reset();
+            toast('Password updated.');
+          } catch (err) {
+            box.innerHTML = `<div class="notice notice-error">${esc(err.message)}</div>`;
+          }
+        });
+      }
+
+      async function doLogout() {
+        try { await request('/api/auth/logout', { method: 'POST' }); } catch {}
+        window.location.href = '/index.html';
+      }
+
+      root.querySelectorAll('.dash-nav-btn[data-sec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          root.querySelectorAll('.dash-nav-btn[data-sec]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          if (btn.dataset.sec === 'overview') renderOverview();
+          else if (btn.dataset.sec === 'settings') renderSettings();
+        });
+      });
+
+      renderOverview();
+    })();
+  </script>
+</body>
+</html>
